@@ -17,6 +17,63 @@ class StaffOperationsTest extends TestCase
 {
     use UsesAuthenticationDatabase;
 
+    public function test_stall_audit_is_optional_and_only_administrators_can_review_changes(): void
+    {
+        [$admin, $vendor, $stall] = $this->assignedStall();
+        $history = route('admin.operations.audit');
+        $this->get($history)->assertNotFound();
+
+        $migration = require database_path('migrations/2026_12_12_000001_create_stall_audit_entries_table.php');
+        $migration->up();
+        config(['audit.enabled' => true]);
+
+        $category = FoodCategory::create(['name' => 'Meals', 'slug' => 'meals']);
+        $listing = [
+            'name' => 'Grilled fish', 'food_category_id' => $category->id, 'price' => '75.00', 'availability_status' => 'available',
+        ];
+        $this->actingAs($vendor)->get($history)->assertForbidden();
+        $this->post(route('staff.stalls.listings.store', $stall), $listing)->assertSessionHasNoErrors();
+        $record = $stall->foodListings()->sole();
+        $params = [$stall, $record];
+        $this->assertDatabaseCount('stall_audit_entries', 0);
+
+        $this->actingAs($admin)->postJson(route('staff.stalls.listings.update', $params), array_replace($listing, ['price' => '80.00']))
+            ->assertUnprocessable()->assertJsonValidationErrors('price');
+        $this->assertDatabaseCount('stall_audit_entries', 0);
+
+        $this->actingAs($vendor)->post(route('staff.stalls.listings.authorize', $params), [
+            'administrator_id' => $admin->id, 'price' => '80.00',
+        ])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->postJson(route('staff.stalls.listings.update', $params), array_replace($listing, ['price' => '81.00']))
+            ->assertUnprocessable()->assertJsonValidationErrors('price');
+        $this->post(route('staff.stalls.listings.update', $params), array_replace($listing, ['price' => '80.00']))
+            ->assertSessionHasNoErrors();
+        $this->patch(route('staff.stalls.listings.availability', $params), ['availability_status' => 'out_of_stock'])
+            ->assertSessionHasNoErrors();
+
+        $hours = [['iso_day_of_week' => 6, 'opens_at' => '09:00', 'closes_at' => '13:00']];
+        $this->put(route('admin.stalls.hours', $stall), ['hours' => $hours])->assertSessionHasNoErrors();
+        $this->put(route('admin.stalls.hours', $stall), ['hours' => $hours])->assertSessionHasNoErrors();
+        $this->delete(route('staff.stalls.listings.archive', $params))->assertRedirect();
+
+        $this->get($history)->assertInertia(fn (Assert $page) => $page
+            ->component('Admin/StallAudit')->has('entries.data', 4)
+            ->where('entries.data.0.action', 'Listing archived')
+            ->where('entries.data.1.before_values', [])
+            ->where('entries.data.1.after_values.0.iso_day_of_week', 6)
+            ->where('entries.data.2.before_values.availability_status', 'available')
+            ->where('entries.data.2.after_values.availability_status', 'out_of_stock')
+            ->where('entries.data.3.administrator_id', $admin->id)
+            ->where('entries.data.3.record_id', $record->id)
+            ->where('entries.data.3.before_values.price', '75.00')
+            ->where('entries.data.3.after_values.price', '80.00')
+            ->where('entries.data.3.after_values.price_authorization_id', $record->priceAuthorizations()->sole()->id)
+            ->has('entries.data.3.occurred_at'));
+
+        $this->app['auth']->forgetGuards();
+        $this->get($history)->assertRedirect(route('login'));
+    }
+
     public function test_vendor_ownership_admin_price_grants_and_listing_lifecycle(): void
     {
         [$admin, $vendor, $stall] = $this->assignedStall();

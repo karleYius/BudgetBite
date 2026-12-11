@@ -6,10 +6,12 @@ type Stall = { id: number; name: string; deleted_at?: string | null };
 type Assistance = { id: number; status: string; details: string; stall: Stall; vendor: { name: string } };
 type Closure = { id: number; reason: string | null; stall: Stall };
 
-export default function Operations({ summary, closures, assistance, feedback }: {
+export default function Operations({ summary, closures, assistance, feedback, auditEnabled }: {
     summary: Record<string, number>; closures: Page<Closure>; assistance: Page<Assistance>; feedback?: string;
+    auditEnabled: boolean;
 }) {
     return <ManagementPage title="Cafeteria operations" feedback={feedback}>
+        {auditEnabled && <Link className="underline" href={route('admin.operations.audit')}>Review stall change history</Link>}
         <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {Object.entries(summary).map(([label, count]) => <div className={card} key={label}>
                 <dt>{label}</dt><dd className="text-2xl font-semibold">{count}</dd>

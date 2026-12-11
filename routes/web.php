@@ -26,6 +26,7 @@ Route::middleware('auth')->prefix('vendor/stalls')->name('vendor.stalls.')->grou
 
 Route::middleware(['auth', RequireAdministrator::class])->prefix('admin/operations')->name('admin.operations.')->group(function () {
     Route::get('/', [OperationsController::class, 'index'])->name('index');
+    Route::get('/audit', [OperationsController::class, 'audit'])->name('audit');
     Route::patch('/assistance/{assistance}', [OperationsController::class, 'assistance'])->name('assistance');
 });
 

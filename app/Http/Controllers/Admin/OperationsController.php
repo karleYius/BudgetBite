@@ -20,6 +20,7 @@ class OperationsController extends Controller
     public function index(Request $request): Response
     {
         return Inertia::render('Admin/Operations', [
+            'auditEnabled' => (bool) config('audit.enabled'),
             'feedback' => $request->session()->get('staff_feedback'),
             'summary' => [
                 'Active stalls' => Stall::where('is_active', true)->count(),
@@ -32,6 +33,24 @@ class OperationsController extends Controller
                 ->latest('starts_at')->paginate(15, ['*'], 'closures'),
             'assistance' => MenuAssistanceRequest::with(['stall:id,name,deleted_at', 'vendor:id,name'])
                 ->where('status', '!=', 'resolved')->oldest()->paginate(15, ['*'], 'assistance'),
+        ]);
+    }
+
+    public function audit(): Response
+    {
+        abort_unless(config('audit.enabled'), 404);
+
+        return Inertia::render('Admin/StallAudit', [
+            'entries' => DB::table('stall_audit_entries as audit')
+                ->join('users', 'users.id', '=', 'audit.administrator_id')
+                ->join('stalls', 'stalls.id', '=', 'audit.stall_id')
+                ->select('audit.*', 'users.name as administrator_name', 'stalls.name as stall_name')
+                ->orderByDesc('audit.id')->paginate(25)->through(function (object $entry): object {
+                    $entry->before_values = json_decode($entry->before_values ?? 'null', true, flags: JSON_THROW_ON_ERROR);
+                    $entry->after_values = json_decode($entry->after_values ?? 'null', true, flags: JSON_THROW_ON_ERROR);
+
+                    return $entry;
+                }),
         ]);
     }
 

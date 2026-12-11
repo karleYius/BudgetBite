@@ -9,6 +9,7 @@ use App\Models\Stall;
 use App\Models\User;
 use App\Services\FoodImages;
 use App\Services\StaffStall;
+use App\Services\StallAudit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -54,6 +55,8 @@ class StaffListingController extends Controller
         try {
             $oldKey = $this->staff->write($request->user(), $stall, function (User $actor, Stall $stall) use ($data, $listingId, $imageKey) {
                 $listing = $listingId ? $this->editable($stall, $listingId) : $stall->foodListings()->make();
+                $audit = StallAudit::enabledFor($actor);
+                $before = $audit ? StallAudit::listing($listing) : null;
                 $category = FoodCategory::query()->where('is_active', true)->whereIn('slug', ['meals', 'snacks', 'drinks'])
                     ->find($data['food_category_id']);
                 if (! $category) {
@@ -144,6 +147,14 @@ class StaffListingController extends Controller
                     $this->revokeGrants($listing, $now);
                 }
 
+                if ($audit) {
+                    $after = StallAudit::listing($listing);
+                    if ($grant) {
+                        $after['price_authorization_id'] = $grant->id;
+                    }
+                    StallAudit::record($actor, $stall, 'food_listing', $listing->id, 'Listing edited', $before, $after);
+                }
+
                 return $oldKey !== $listing->image_object_key ? $oldKey : null;
             });
         } catch (Throwable $error) {
@@ -160,9 +171,12 @@ class StaffListingController extends Controller
         $data = $request->validate(['availability_status' => ['required', Rule::in(['available', 'out_of_stock'])]]);
         $this->staff->write($request->user(), $stall, function (User $actor, Stall $stall) use ($data, $listing) {
             $record = $this->editable($stall, $listing);
+            $fields = ['availability_status', 'availability_verified_at'];
+            $before = $record->only($fields);
             $record->availability_status = $data['availability_status'];
             $record->availability_verified_at = now();
             $record->save();
+            StallAudit::record($actor, $stall, 'food_listing', $record->id, 'Availability updated', $before, $record->only($fields));
         });
 
         return back()->with('staff_feedback', 'Availability confirmed.');
@@ -172,6 +186,7 @@ class StaffListingController extends Controller
     {
         $this->staff->write($request->user(), $stall, function (User $actor, Stall $stall) use ($listing) {
             $record = $this->editable($stall, $listing);
+            $before = StallAudit::listing($record);
             $this->revokeGrants($record, now());
             if ($record->listing_type === 'temporary') {
                 $record->is_active = false;
@@ -179,6 +194,7 @@ class StaffListingController extends Controller
             } else {
                 $record->delete();
             }
+            StallAudit::record($actor, $stall, 'food_listing', $record->id, 'Listing archived', $before, StallAudit::listing($record));
         });
 
         return back()->with('staff_feedback', 'Listing archived.');

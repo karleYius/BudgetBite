@@ -9,6 +9,7 @@ use App\Models\StallClosure;
 use App\Models\User;
 use App\Services\FoodImages;
 use App\Services\StaffStall;
+use App\Services\StallAudit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -59,8 +60,13 @@ class StaffStallController extends Controller
         }
         $this->staff->write($request->user(), $stall, function (User $admin, Stall $stall) use ($data) {
             abort_unless($admin->isEligibleAdministrator(), 403);
+            $audit = StallAudit::enabledFor($admin);
+            $before = $audit ? StallAudit::hours($stall) : null;
             $stall->operatingHours()->delete();
             $stall->operatingHours()->createMany($data['hours']);
+            if ($audit) {
+                StallAudit::record($admin, $stall, 'stall_schedule', $stall->id, 'Operating hours updated', $before, StallAudit::hours($stall));
+            }
         });
 
         return back()->with('staff_feedback', 'Operating hours saved.');
@@ -122,6 +128,7 @@ class StaffStallController extends Controller
             $closure = new StallClosure(['starts_at' => $now, 'reason' => $data['reason'] ?? null]);
             $closure->creator()->associate($actor);
             $stall->closures()->save($closure);
+            StallAudit::record($actor, $stall, 'stall_closure', $closure->id, 'Stall temporarily closed', null, $closure->only(['starts_at', 'ends_at', 'reopened_at']));
         });
 
         return back()->with('staff_feedback', 'Temporary closure recorded.');
@@ -133,12 +140,15 @@ class StaffStallController extends Controller
             $now = now();
             $closures = $this->activeClosures($stall, $now)->lockForUpdate()->get();
             foreach ($closures as $closure) {
+                $fields = ['starts_at', 'ends_at', 'reopened_at'];
+                $before = $closure->only($fields);
                 if ($now->format($closure->getDateFormat()) === $closure->starts_at->format($closure->getDateFormat())) {
                     throw ValidationException::withMessages(['reason' => 'Try reopening again in a moment.']);
                 }
                 $closure->reopenedBy()->associate($actor);
                 $closure->reopened_at = $now;
                 $closure->save();
+                StallAudit::record($actor, $stall, 'stall_closure', $closure->id, 'Stall reopened', $before, $closure->only($fields));
             }
         });
 

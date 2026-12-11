@@ -42,6 +42,10 @@ export default function Stalls({ stall, canDeleteStall, feedback, closures, hour
         {!stall ? <p className={card}>You have no active stall assignment. Please contact an administrator in person.</p> : <>
             <section className={card}>
                 <h2 className="text-xl font-semibold">{stall.name}</h2><p>{stall.location}</p>
+                {!admin && <p className="text-sm">
+                    You manage your stall’s listings and availability. Administrators can help update listings, availability, and operating hours.
+                    An administrator needs your approval to change a food price.
+                </p>}
                 {admin && canDeleteStall && <DeleteStallButton stall={stall} />}
                 {closures && <p role="status">Temporarily closed{closures.reason && ` · ${closures.reason}`}</p>}
                 {stall.is_active && <form className="space-y-3" onSubmit={event => {
