@@ -1,0 +1,357 @@
+[
+  {
+    "id": 1,
+    "name": "Rice & Roots (Demo)",
+    "canRecommend": true,
+    "items": [
+      {
+        "id": 1,
+        "name": "Chicken adobo rice meal",
+        "category": "meals",
+        "price": 8500,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 2,
+        "name": "Steamed rice",
+        "category": "meals",
+        "price": 2000,
+        "available": false,
+        "description": null
+      },
+      {
+        "id": 3,
+        "name": "Pork adobo",
+        "category": "meals",
+        "price": 6000,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 4,
+        "name": "Ginisang pechay",
+        "category": "meals",
+        "price": 3000,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 5,
+        "name": "Turon",
+        "category": "snacks",
+        "price": 2000,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 6,
+        "name": "Banana cue",
+        "category": "snacks",
+        "price": 2500,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 7,
+        "name": "Sago’t gulaman",
+        "category": "drinks",
+        "price": 2500,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 8,
+        "name": "Calamansi juice",
+        "category": "drinks",
+        "price": 3000,
+        "available": true,
+        "description": null
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "name": "Silog Corner (Demo)",
+    "canRecommend": true,
+    "items": [
+      {
+        "id": 11,
+        "name": "Tapsilog",
+        "category": "meals",
+        "price": 10500,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 12,
+        "name": "Garlic rice",
+        "category": "meals",
+        "price": 2500,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 13,
+        "name": "Fried egg",
+        "category": "meals",
+        "price": 1800,
+        "available": false,
+        "description": null
+      },
+      {
+        "id": 14,
+        "name": "Longganisa",
+        "category": "meals",
+        "price": 4500,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 15,
+        "name": "Lumpiang togue",
+        "category": "snacks",
+        "price": 2000,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 16,
+        "name": "Puto",
+        "category": "snacks",
+        "price": 1500,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 17,
+        "name": "Iced tea",
+        "category": "drinks",
+        "price": 2500,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 18,
+        "name": "Bottled water",
+        "category": "drinks",
+        "price": 1500,
+        "available": true,
+        "description": null
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "name": "Bahay Ulam (Demo)",
+    "canRecommend": true,
+    "items": [
+      {
+        "id": 21,
+        "name": "Pork sinigang rice meal",
+        "category": "meals",
+        "price": 9500,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 22,
+        "name": "Pinakbet",
+        "category": "meals",
+        "price": 4000,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 23,
+        "name": "Steamed rice",
+        "category": "meals",
+        "price": 2000,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 24,
+        "name": "Grilled tilapia",
+        "category": "meals",
+        "price": 6500,
+        "available": false,
+        "description": null
+      },
+      {
+        "id": 25,
+        "name": "Kutsinta",
+        "category": "snacks",
+        "price": 1800,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 26,
+        "name": "Cassava cake",
+        "category": "snacks",
+        "price": 2500,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 27,
+        "name": "Buko juice",
+        "category": "drinks",
+        "price": 3500,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 28,
+        "name": "Pandan iced tea",
+        "category": "drinks",
+        "price": 2800,
+        "available": true,
+        "description": null
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "name": "Merienda Lane (Demo)",
+    "canRecommend": true,
+    "items": [
+      {
+        "id": 31,
+        "name": "Pancit bihon plate",
+        "category": "meals",
+        "price": 6500,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 32,
+        "name": "Champorado bowl",
+        "category": "meals",
+        "price": 4500,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 33,
+        "name": "Pandesal with cheese",
+        "category": "snacks",
+        "price": 2500,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 34,
+        "name": "Tikoy roll",
+        "category": "snacks",
+        "price": 2000,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 35,
+        "name": "Bibingka slice",
+        "category": "snacks",
+        "price": 3000,
+        "available": false,
+        "description": null
+      },
+      {
+        "id": 36,
+        "name": "Maruya",
+        "category": "snacks",
+        "price": 2200,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 37,
+        "name": "Hot tsokolate",
+        "category": "drinks",
+        "price": 3500,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 38,
+        "name": "Bottled water",
+        "category": "drinks",
+        "price": 1500,
+        "available": true,
+        "description": null
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "name": "Isla Grill (Demo)",
+    "canRecommend": true,
+    "items": [
+      {
+        "id": 41,
+        "name": "Chicken inasal rice meal",
+        "category": "meals",
+        "price": 11000,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 42,
+        "name": "Java rice",
+        "category": "meals",
+        "price": 2500,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 43,
+        "name": "Grilled pork skewer",
+        "category": "meals",
+        "price": 4500,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 44,
+        "name": "Ensaladang talong",
+        "category": "meals",
+        "price": 3000,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 45,
+        "name": "Chicharon pack",
+        "category": "snacks",
+        "price": 2800,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 46,
+        "name": "Sweet potato fries",
+        "category": "snacks",
+        "price": 3200,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 47,
+        "name": "Pineapple juice",
+        "category": "drinks",
+        "price": 3200,
+        "available": true,
+        "description": null
+      },
+      {
+        "id": 48,
+        "name": "Iced calamansi tea",
+        "category": "drinks",
+        "price": 2900,
+        "available": true,
+        "description": null
+      }
+    ]
+  }
+]

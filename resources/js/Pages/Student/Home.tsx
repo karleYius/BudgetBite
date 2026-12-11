@@ -1,0 +1,220 @@
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { ArrowRight, Cookie, CupSoda, Search, Store, Utensils } from 'lucide-react';
+import { createElement, FormEvent, useEffect, useState } from 'react';
+import heroImage from './budgetbite-hero.jpg';
+import { categories, Category, fittingDrinks, Item, Stall, Suggestion, suggestions } from './recommendations';
+
+const peso = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const money = (cents: number) => peso.format(cents / 100);
+const labels: Record<Category, string> = { meals: 'Meals', snacks: 'Snacks', drinks: 'Drinks' };
+const categoryIcons = { meals: Utensils, snacks: Cookie, drinks: CupSoda };
+const tabs = ['Browse Menu', 'Meal Suggestions', 'Compare Prices'] as const;
+const primary = 'rounded-lg bg-[#722F37] px-4 py-2.5 font-semibold text-white hover:bg-[#58232a] disabled:opacity-50';
+const secondary = 'rounded-lg border border-[#722F37]/30 px-4 py-2.5 font-semibold text-[#722F37] hover:bg-[#EFDFBB] disabled:opacity-50';
+const field = 'w-full rounded-lg border-[#722F37]/25 bg-white text-[#32201e] focus:border-[#722F37] focus:ring-[#722F37]';
+const panel = 'rounded-2xl border border-[#722F37]/15 bg-[#fffaf0] p-5 sm:p-7';
+
+type Props = { demo: boolean; demoAvailable: boolean; stalls?: Stall[] };
+type Selection = { stallId: number; itemIds: number[]; drinkId?: number };
+
+export default function Home({ demo, demoAvailable, stalls }: Props) {
+    const { auth } = usePage().props;
+    const [category, setCategory] = useState<Category>('meals');
+    const [budgetInput, setBudgetInput] = useState('');
+    const [budget, setBudget] = useState<number | null>(null);
+    const [budgetError, setBudgetError] = useState('');
+    const [tab, setTab] = useState<(typeof tabs)[number]>('Browse Menu');
+    const [search, setSearch] = useState('');
+    const [stallFilter, setStallFilter] = useState('');
+    const [available, setAvailable] = useState(true);
+    const [sort, setSort] = useState('price');
+    const [offsets, setOffsets] = useState<Record<number, number>>({});
+    const [selection, setSelection] = useState<Selection | null>(null);
+
+    useEffect(() => {
+        router.reload({ only: ['stalls'] });
+        if (demo) return;
+        const timer = window.setInterval(() => router.reload({ only: ['stalls'] }), 30000);
+        return () => window.clearInterval(timer);
+    }, [demo]);
+
+    const selectedStall = stalls?.find(stall => stall.id === selection?.stallId);
+    const selectedItems = selection?.itemIds.map(id => selectedStall?.items.find(item => item.id === id)) ?? [];
+    const validItems = selectedItems.filter((item): item is Item => !!item);
+    const drink = selectedStall?.items.find(item => item.id === selection?.drinkId);
+    const baseTotal = validItems.reduce((sum, item) => sum + item.price, 0);
+    const currentDrink = drink?.available && baseTotal + drink.price <= (budget ?? 0) ? drink : undefined;
+    const total = baseTotal + (currentDrink?.price ?? 0);
+    const selectionUnavailable = !selectedStall?.canRecommend || selectedItems.some(item => !item?.available) || baseTotal > (budget ?? 0);
+    const drinks = selectionUnavailable || category === 'drinks' || !selectedStall
+        ? [] : fittingDrinks(selectedStall, (budget ?? 0) - baseTotal);
+
+    const submitBudget = (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (!/^\d+(?:\.\d{1,2})?$/.test(budgetInput) || Number(budgetInput) <= 0 || Number(budgetInput) > 1000000) {
+            setBudgetError('Enter a budget from ₱0.01 to ₱1,000,000.');
+            return;
+        }
+        const [whole, fraction = ''] = budgetInput.split('.');
+        setBudget(Number(whole) * 100 + Number(fraction.padEnd(2, '0')));
+        setBudgetError('');
+        setOffsets({});
+        setSelection(null);
+        setTab('Meal Suggestions');
+    };
+
+    const chooseCategory = (value: Category) => {
+        setCategory(value);
+        setOffsets({});
+        setSelection(null);
+    };
+
+    const listed = (stalls ?? []).filter(stall => !stallFilter || String(stall.id) === stallFilter);
+    const groups = listed.map(stall => ({
+        stall,
+        items: stall.items.filter(item => item.category === category && (!available || item.available)
+            && item.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
+            .sort((a, b) => sort === 'name' ? a.name.localeCompare(b.name) : sort === 'high' ? b.price - a.price : a.price - b.price),
+    })).filter(group => group.items.length > 0);
+    const comparing = groups.flatMap(({ stall, items }) => items.map(item => ({ stall, item })))
+        .sort((a, b) => sort === 'name' ? a.item.name.localeCompare(b.item.name) : sort === 'high' ? b.item.price - a.item.price : a.item.price - b.item.price);
+
+    const pick = (stall: Stall, result: Suggestion) => {
+        setSelection({ stallId: stall.id, itemIds: result.items.map(item => item.id) });
+        window.requestAnimationFrame(() => document.getElementById('selected-food')?.focus());
+    };
+
+    return <div className="min-h-screen bg-[#fbf6eb] text-[#32201e]">
+        <Head title="Find food within your budget" />
+        <header className="border-b border-[#722F37]/20">
+            <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-5 sm:px-8">
+                <Link href={route('student.home')} className="flex items-center gap-2 font-serif text-2xl font-bold text-[#722F37]"><Utensils size={20} aria-hidden="true" /> BudgetBite</Link>
+                <Link href={auth.user ? route('dashboard') : route('login')} className="text-sm font-semibold text-[#722F37] underline underline-offset-4">{auth.user ? 'Dashboard' : 'Staff sign in'}</Link>
+            </div>
+        </header>
+        <main className="mx-auto max-w-7xl space-y-7 px-4 py-8 sm:px-8 sm:py-12">
+            <section className="grid overflow-hidden rounded-[2rem] border border-[#722F37]/15 bg-white shadow-sm lg:grid-cols-2">
+                <div className="flex flex-col justify-center gap-5 bg-[#722F37] p-7 text-[#EFDFBB] sm:p-10">
+                <img src={heroImage} alt="" className="h-32 w-full rounded-xl object-cover sm:h-40" />
+                <div>
+                <h1 className="max-w-lg font-serif text-4xl font-semibold leading-tight tracking-tight sm:text-6xl">Find food within your budget</h1>
+                <p className="mt-4 max-w-sm text-lg leading-relaxed">Choose what you’re in the mood for, then see what fits at each stall.</p>
+                {demo ? <p className="mt-5 text-sm font-semibold">Demo menu · Fictional stalls, food listings, and prices.</p>
+                    : demoAvailable && <Link href={route('student.home', { demo: 1 })} className="mt-3 inline-block text-sm underline">Open fictional demo menu</Link>}
+                </div>
+                </div>
+                <form className="space-y-5 p-6 sm:p-10" onSubmit={submitBudget} noValidate>
+                    <label className="block max-w-sm font-semibold" htmlFor="budget">Your budget (₱)
+                        <input id="budget" className={field} inputMode="decimal" value={budgetInput} placeholder="e.g. 100"
+                            onChange={event => setBudgetInput(event.target.value)} aria-invalid={!!budgetError} aria-describedby={budgetError ? 'budget-error' : undefined} />
+                    </label>
+                    {budgetError && <p id="budget-error" role="alert">{budgetError}</p>}
+                    <div className="flex flex-wrap gap-2" aria-label="Quick budget amounts">
+                        {[50, 75, 100, 150, 200].map(amount => <button key={amount} className={secondary} type="button"
+                            aria-pressed={budgetInput === String(amount)} onClick={() => { setBudgetInput(String(amount)); setBudgetError(''); }}>{money(amount * 100)}</button>)}
+                    </div>
+                    <fieldset>
+                        <legend className="mb-2 font-semibold">Food category</legend>
+                        <div className="flex flex-wrap gap-2">
+                            {categories.map(value => <button key={value} type="button" aria-pressed={category === value}
+                                className={`${category === value ? primary : secondary} inline-flex items-center gap-2`} onClick={() => chooseCategory(value)}>{createElement(categoryIcons[value], { size: 17, 'aria-hidden': true })}{labels[value]}</button>)}
+                        </div>
+                    </fieldset>
+                    <button type="submit" className={primary}><span className="flex items-center gap-2">Find recommendations <ArrowRight size={16} aria-hidden="true" /></span></button>
+                </form>
+            </section>
+
+            <nav aria-label="Explore food" className="flex flex-wrap gap-2 rounded-xl border border-[#722F37]/15 bg-white p-2">
+                {tabs.map(value => <button key={value} type="button" aria-pressed={tab === value} onClick={() => setTab(value)}
+                    className={tab === value ? primary : secondary}>{value}</button>)}
+            </nav>
+            {stalls === undefined && <p role="status">Loading the menu…</p>}
+
+            {tab !== 'Meal Suggestions' && <>
+                <section aria-label="Menu filters" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <label className="font-semibold"><span className="flex items-center gap-1"><Search size={15} aria-hidden="true" /> Search food</span>
+                        <input className={field} type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>
+                    <label className="font-semibold">Stall
+                        <select className={field} value={stallFilter} onChange={event => setStallFilter(event.target.value)}>
+                            <option value="">All stalls</option>{stalls?.map(stall => <option key={stall.id} value={stall.id}>{stall.name}</option>)}
+                        </select></label>
+                    <label className="font-semibold">Sort
+                        <select className={field} value={sort} onChange={event => setSort(event.target.value)}>
+                            <option value="price">Lowest price</option><option value="high">Highest price</option><option value="name">Name</option>
+                        </select></label>
+                    <label className="flex items-center gap-2 self-end pb-2 font-semibold">
+                        <input type="checkbox" checked={available} className="rounded text-[#722F37]" onChange={event => setAvailable(event.target.checked)} /> Available only
+                    </label>
+                </section>
+                {stalls && groups.length === 0 && <p className={panel}>No matching {labels[category].toLowerCase()} found.</p>}
+                {tab === 'Browse Menu' ? groups.map(({ stall, items }) => <section key={stall.id} className={panel}>
+                    <h2 className="mb-4 flex items-center gap-2 font-serif text-2xl text-[#722F37]"><Store size={19} aria-hidden="true" />{stall.name}</h2>
+                    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        {items.map(item => <li key={item.id} className="rounded-2xl border border-[#722F37]/15 bg-white p-4 shadow-sm">
+                            <div aria-hidden="true" className="mb-4 flex h-24 items-center justify-center rounded-lg bg-[#EFDFBB]/60 text-[#722F37]">
+                                {item.category === 'drinks' ? <CupSoda /> : <Utensils />}
+                            </div>
+                            <div className="flex justify-between gap-2"><span className="min-w-0 break-words font-semibold">{item.name}</span><span className="shrink-0 font-bold tabular-nums text-[#722F37]">{money(item.price)}</span></div>
+                            {item.description && <p className="mt-1 text-sm">{item.description}</p>}
+                            <p className={`mt-3 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${item.available ? 'bg-emerald-50 text-emerald-800' : 'bg-[#EFDFBB] text-[#722F37]'}`}>{item.available ? 'Available' : 'Out of Stock'}</p>
+                        </li>)}
+                    </ul>
+                </section>) : comparing.length > 0 && <section className={panel} aria-label="Price comparison">
+                    <ul className="divide-y divide-[#722F37]/15">{comparing.map(({ stall, item }) => <li key={item.id} className="grid grid-cols-[1fr_auto] gap-3 py-3">
+                        <div><strong>{item.name}</strong><p className="text-sm">{stall.name} · {item.available ? 'Available' : 'Out of Stock'}</p></div>
+                        <span className="font-semibold text-[#722F37]">{money(item.price)}</span>
+                    </li>)}</ul>
+                </section>}
+            </>}
+
+            {tab === 'Meal Suggestions' && (budget === null ? <p className={panel}>Enter a budget and select Find recommendations to see suggestions.</p> : <>
+                <h2 className="font-serif text-3xl text-[#722F37]">{labels[category]} within {money(budget)}</h2>
+                {stalls?.filter(stall => stall.canRecommend && stall.items.some(item => item.category === category && item.available && item.price > 0 && item.price <= budget)).length === 0 &&
+                    <p className={panel}>No suggestions fit this budget at an eligible stall.</p>}
+                {stalls?.filter(stall => stall.canRecommend).map(stall => {
+                    const offset = offsets[stall.id] ?? 0;
+                    const generator = suggestions(stall.items, category, budget);
+                    const results: Suggestion[] = [];
+                    for (let i = 0; i < offset + 6; i++) {
+                        const next = generator.next();
+                        if (next.done) break;
+                        if (i >= offset) results.push(next.value);
+                    }
+                    if (!results.length && !offset) return null;
+                    return <section key={stall.id} className={panel}>
+                        <h3 className="mb-4 font-serif text-2xl text-[#722F37]">{stall.name}</h3>
+                        <ul className="divide-y divide-[#722F37]/15">{results.slice(0, 5).map(result => <li key={result.items.map(item => item.id).join('-')}
+                            className="flex flex-wrap items-center justify-between gap-3 py-3">
+                            <div>{result.items.map(item => <p key={item.id}>{item.name} <span className="text-[#722F37]">{money(item.price)}</span></p>)}
+                                <p className="mt-1 font-semibold">Total {money(result.total)} <span className="ml-2 text-sm font-normal">· {money(budget - result.total)} left</span></p></div>
+                            <button type="button" className={secondary} onClick={() => pick(stall, result)}>Choose</button>
+                        </li>)}</ul>
+                        {results.length < 5 && <p className="mb-3 text-sm">{offset ? 'Fewer than five options remain at this stall.' : 'Fewer than five options fit your budget at this stall.'}</p>}
+                        {results.length > 5 && <button type="button" className={secondary} onClick={() => setOffsets(previous => ({ ...previous, [stall.id]: offset + 5 }))}>Show another 5 suggestions</button>}
+                    </section>;
+                })}
+            </>)}
+
+            {selection && <section id="selected-food" tabIndex={-1} className={panel} aria-label="Selected food">
+                <h2 className="font-serif text-2xl text-[#722F37]">Selected food</h2>
+                <p className="mt-1">{selectedStall?.name}</p>
+                <ul className="mt-3">{validItems.map(item => <li key={item.id}>{item.name} · {money(item.price)}{!item.available && ' · Out of Stock'}</li>)}</ul>
+                {selectionUnavailable && <p role="status" className="mt-2 font-semibold text-[#722F37]">This selection is no longer available within your budget. Choose another suggestion.</p>}
+                {selection.drinkId && !currentDrink && <p role="status">The added drink is no longer available within your budget.</p>}
+                {currentDrink && <div className="mt-3 flex flex-wrap items-center gap-3">{currentDrink.name} · {money(currentDrink.price)}
+                    <button type="button" className={secondary} onClick={() => setSelection({ ...selection, drinkId: undefined })}>Remove drink</button></div>}
+                {drinks.length > 0 && <label className="mt-4 block max-w-sm font-semibold">Optional same-stall drink
+                    <select className={field} value={currentDrink?.id ?? ''} onChange={event => setSelection({ ...selection, drinkId: Number(event.target.value) || undefined })}>
+                        <option value="">No drink</option>{drinks.map(item => <option key={item.id} value={item.id}>{item.name} · {money(item.price)}</option>)}
+                    </select>
+                </label>}
+                <dl className="mt-5 grid grid-cols-2 gap-3 rounded-xl bg-[#EFDFBB]/50 p-4 sm:grid-cols-3" aria-live="polite">
+                    {[['Budget', budget ?? 0], ['Total', total], ['Remaining', (budget ?? 0) - total]].map(([label, value]) => <div key={label}>
+                        <dt className="text-sm">{label}</dt>
+                        <dd className="text-lg font-bold tabular-nums text-[#722F37]">{money(Number(value))}</dd>
+                    </div>)}
+                </dl>
+            </section>}
+        </main>
+    </div>;
+}
