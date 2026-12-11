@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Mail\MailtrapSandboxTransport;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
@@ -23,6 +25,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Mail::extend(MailtrapSandboxTransport::NAME, fn (array $config) => new MailtrapSandboxTransport($config));
+
         if ($this->app->isProduction()) {
             URL::forceScheme('https');
         }

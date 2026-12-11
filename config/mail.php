@@ -37,6 +37,13 @@ return [
 
     'mailers' => [
 
+        'mailtrap_sandbox' => [
+            'transport' => 'mailtrap_sandbox',
+            'token' => env('MAILTRAP_SANDBOX_API_TOKEN'),
+            'inbox_id' => env('MAILTRAP_SANDBOX_INBOX_ID'),
+            'endpoint' => env('MAILTRAP_SANDBOX_ENDPOINT', 'https://sandbox.api.mailtrap.io/api/send'),
+        ],
+
         'smtp' => [
             'transport' => 'smtp',
             'scheme' => env('MAIL_SCHEME'),

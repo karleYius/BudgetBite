@@ -2,6 +2,7 @@
 
 namespace App\Auth;
 
+use App\Mail\MailtrapSandboxTransport;
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordResetLinkSent;
 use Illuminate\Support\Facades\Log;
@@ -25,11 +26,18 @@ class PasswordLinkSender
     public function send(string $email, ?int $approvedVendorId = null): string
     {
         $mailer = config('mail.default');
-        $transport = config('mail.mailers.'.$mailer.'.transport');
+        $config = config('mail.mailers.'.$mailer, []);
+        $transport = $config['transport'] ?? null;
 
         // Composite mailers can fall back to logging the full message.
-        if (! in_array($transport, ['smtp', 'sendmail', 'ses', 'ses-v2', 'postmark', 'resend', 'mailgun'], true)
+        if (! in_array($transport, ['smtp', 'sendmail', 'ses', 'ses-v2', 'postmark', 'resend', 'mailgun', MailtrapSandboxTransport::NAME], true)
             && ! ($transport === 'array' && app()->environment('testing'))) {
+            return self::UNAVAILABLE;
+        }
+
+        if ($transport === MailtrapSandboxTransport::NAME && ! MailtrapSandboxTransport::isConfigured($config)) {
+            Log::warning('Mailtrap Sandbox configuration is incomplete or invalid.');
+
             return self::UNAVAILABLE;
         }
 
