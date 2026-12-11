@@ -92,7 +92,9 @@ class StaffOperationsTest extends TestCase
         $this->actingAs(User::factory()->create())->post($route)->assertForbidden();
         $this->actingAs($vendor)->post($route, ['reason' => 'Equipment maintenance'])->assertRedirect();
         $this->get('/')->assertInertia(fn (Assert $page) => $page->reloadOnly('stalls',
-            fn (Assert $page) => $page->where('stalls.0.canRecommend', false)));
+            fn (Assert $page) => $page->where('stalls.0.canRecommend', false)
+                ->where('stalls.0.status', 'temporary_closure')
+                ->where('stalls.0.nextOpening', null)));
 
         $this->travel(2)->seconds();
         $this->actingAs($admin)->post(route('staff.stalls.reopen', $stall))->assertRedirect();
@@ -100,6 +102,34 @@ class StaffOperationsTest extends TestCase
             fn (Assert $page) => $page->where('stalls.0.canRecommend', true)));
         $this->assertDatabaseHas('stall_operating_hours', $hours + ['stall_id' => $stall->id]);
         $this->assertDatabaseCount('stall_operating_hours', 1);
+    }
+
+    public function test_student_menu_exposes_manila_hours_and_the_next_operating_window(): void
+    {
+        [, , $stall] = $this->assignedStall();
+        $stall->operatingHours()->createMany([
+            ['iso_day_of_week' => 1, 'opens_at' => '08:15:00', 'closes_at' => '11:45:00'],
+            ['iso_day_of_week' => 1, 'opens_at' => '13:30:00', 'closes_at' => '16:20:00'],
+            ['iso_day_of_week' => 3, 'opens_at' => '09:10:00', 'closes_at' => '15:00:00'],
+        ]);
+
+        $scenarios = [
+            ['2026-12-14 08:14:59', 'before_opening', true, '2026-12-14T08:15:00+08:00'],
+            ['2026-12-14 08:15:00', 'open', true, null],
+            ['2026-12-14 11:45:00', 'between_hours', true, '2026-12-14T13:30:00+08:00'],
+            ['2026-12-14 16:20:00', 'after_closing', true, '2026-12-16T09:10:00+08:00'],
+            ['2026-12-15 12:00:00', 'no_hours_today', false, '2026-12-16T09:10:00+08:00'],
+        ];
+        foreach ($scenarios as [$time, $status, $operatingToday, $nextOpening]) {
+            $this->travelTo(Carbon::parse($time, 'Asia/Manila')->utc());
+            $this->get('/')->assertInertia(fn (Assert $page) => $page->reloadOnly('stalls',
+                fn (Assert $page) => $page->where('stalls.0.status', $status)
+                    ->where('stalls.0.operatingToday', $operatingToday)
+                    ->where('stalls.0.canRecommend', $status === 'open')
+                    ->where('stalls.0.nextOpening', $nextOpening)
+                    ->has('stalls.0.hours', 3)
+                    ->where('stalls.0.hours.2.opensAt', '09:10:00')));
+        }
     }
 
     public function test_stall_review_and_assistance_enforce_administrator_permissions(): void

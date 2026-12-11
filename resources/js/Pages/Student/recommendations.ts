@@ -1,7 +1,13 @@
 export const categories = ['meals', 'snacks', 'drinks'] as const;
 export type Category = (typeof categories)[number];
 export type Item = { id: number; name: string; category: Category; price: number; available: boolean; description: string | null; image_url?: string | null };
-export type Stall = { id: number; name: string; canRecommend: boolean; items: Item[] };
+export type Stall = {
+    id: number; name: string; canRecommend: boolean; items: Item[];
+    status?: 'open' | 'temporary_closure' | 'no_hours_today' | 'before_opening' | 'after_closing' | 'between_hours' | 'unavailable';
+    operatingToday?: boolean;
+    hours?: { day: number; opensAt: string; closesAt: string }[];
+    nextOpening?: string | null;
+};
 export type Suggestion = { items: Item[]; total: number };
 
 export function fittingDrinks(stall: Stall, remaining: number): Item[] {
@@ -13,6 +19,21 @@ export function fittingDrinks(stall: Stall, remaining: number): Item[] {
 // A min-heap returns the cheapest results without enumerating every possible subset.
 export function fitsBudget(item: Item, category: Category | null, budget: number): boolean {
     return item.available && (category === null || item.category === category) && item.price > 0 && item.price <= budget;
+}
+
+export function recommendationEmptyReason(stalls: Stall[], category: Category | null, budget: number) {
+    if (stalls.length === 0) return 'no_stalls';
+    const matching = category === null ? stalls : stalls.filter(stall => stall.items.some(item => item.category === category));
+    const relevant = matching.length > 0 ? matching : stalls;
+    const open = relevant.filter(stall => stall.canRecommend);
+    if (open.length === 0) {
+        if (relevant.every(stall => stall.operatingToday === false)) return 'no_hours_today';
+        if (relevant.some(stall => stall.status === 'unavailable')) return 'unavailable';
+        return 'closed';
+    }
+    if (open.some(stall => stall.items.some(item => fitsBudget(item, category, budget)))) return null;
+    if (open.some(stall => stall.items.some(item => fitsBudget(item, category, Infinity)))) return 'budget';
+    return 'stock';
 }
 
 export function* suggestions(items: Item[], category: Category | null, budget: number): Generator<Suggestion> {

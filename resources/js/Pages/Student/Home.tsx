@@ -2,7 +2,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowRight, Cookie, CupSoda, Search, Store, Utensils } from 'lucide-react';
 import { createElement, FormEvent, useEffect, useState } from 'react';
 import heroImage from './budgetbite-hero.jpg';
-import { categories, Category, fitsBudget, fittingDrinks, Item, Stall, Suggestion, suggestions } from './recommendations';
+import { categories, Category, fittingDrinks, Item, recommendationEmptyReason, Stall, Suggestion, suggestions } from './recommendations';
 
 const peso = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const money = (cents: number) => peso.format(cents / 100);
@@ -13,6 +13,50 @@ const primary = 'rounded-lg bg-[#722F37] px-4 py-2.5 font-semibold text-white ho
 const secondary = 'rounded-lg border border-[#722F37]/30 px-4 py-2.5 font-semibold text-[#722F37] hover:bg-[#EFDFBB] disabled:opacity-50';
 const field = 'w-full rounded-lg border-[#722F37]/25 bg-white text-[#32201e] focus:border-[#722F37] focus:ring-[#722F37]';
 const panel = 'rounded-2xl border border-[#722F37]/15 bg-[#fffaf0] p-5 sm:p-7';
+const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const nextOpeningFormat = new Intl.DateTimeFormat('en-PH', {
+    weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila',
+});
+const emptyMessages = {
+    no_stalls: 'No stalls are listed right now.',
+    no_hours_today: 'No stalls are scheduled to operate today. Check their operating hours below.',
+    closed: 'All stalls are currently closed. Please visit again during their operating hours.',
+    unavailable: 'No stalls can take recommendations right now. Check the stall status below.',
+    budget: 'Stalls are open, but no food combinations fit this budget.',
+    stock: 'Stalls are open, but none have available food in this selection. Try another category or check back later.',
+};
+
+function StallStatus({ stall }: { stall: Stall }) {
+    if (stall.canRecommend) return null;
+    return <span className="rounded-full bg-[#EFDFBB] px-2.5 py-1 font-sans text-xs font-semibold text-[#722F37]">
+        {stall.status === 'unavailable' ? 'Unavailable' : 'Closed'}
+    </span>;
+}
+
+function StallHours({ stall }: { stall: Stall }) {
+    if (!stall.hours) return null;
+    const schedules = new Map<string, string[]>();
+    for (const window of stall.hours) {
+        const range = `${window.opensAt.slice(0, 5)}–${window.closesAt.slice(0, 5)}`;
+        const days = schedules.get(range) ?? [];
+        days.push(weekdays[window.day - 1]);
+        schedules.set(range, days);
+    }
+    const closureNotes = {
+        before_opening: 'Not open yet today.',
+        between_hours: 'Closed between operating hours.',
+        after_closing: 'Operating hours have ended for today.',
+        temporary_closure: 'Temporarily closed by the stall.',
+        no_hours_today: 'No operating hours scheduled today.',
+    };
+    const note = stall.status && stall.status !== 'open' && stall.status !== 'unavailable' ? closureNotes[stall.status] : null;
+    return <div className="mb-4 space-y-1 text-sm">
+        {note && <p>{note}</p>}
+        {schedules.size > 0 ? <p><strong>Operating hours (Manila):</strong> {[...schedules].map(([range, days]) => `${days.join(', ')} ${range}`).join(' · ')}</p>
+            : <p>No regular operating hours listed.</p>}
+        {stall.nextOpening && <p><strong>Next scheduled opening:</strong> {nextOpeningFormat.format(new Date(stall.nextOpening))} (Manila)</p>}
+    </div>;
+}
 
 type Props = { demo: boolean; demoAvailable: boolean; stalls?: Stall[] };
 type Selection = { stallId: number; itemIds: number[]; drinkId?: number };
@@ -88,6 +132,7 @@ export default function Home({ demo, demoAvailable, stalls }: Props) {
     })).filter(group => group.items.length > 0);
     const comparing = groups.flatMap(({ stall, items }) => items.map(item => ({ stall, item })))
         .sort((a, b) => sort === 'name' ? a.item.name.localeCompare(b.item.name) : sort === 'high' ? b.item.price - a.item.price : a.item.price - b.item.price);
+    const emptyReason = stalls && budget !== null ? recommendationEmptyReason(stalls, category, budget) : null;
 
     const pick = (stall: Stall, result: Suggestion) => {
         setSelection({ stallId: stall.id, itemIds: result.items.map(item => item.id) });
@@ -162,7 +207,8 @@ export default function Home({ demo, demoAvailable, stalls }: Props) {
                 </section>
                 {stalls && groups.length === 0 && <p className={panel}>No matching {category ? labels[category].toLowerCase() : 'food'} found.</p>}
                 {tab === 'Browse Menu' ? groups.map(({ stall, items }) => <section key={stall.id} className={panel}>
-                    <h2 className="mb-4 flex items-center gap-2 font-serif text-2xl text-[#722F37]"><Store size={19} aria-hidden="true" />{stall.name}</h2>
+                    <h2 className="mb-4 flex flex-wrap items-center gap-2 font-serif text-2xl text-[#722F37]"><Store size={19} aria-hidden="true" />{stall.name}<StallStatus stall={stall} /></h2>
+                    <StallHours stall={stall} />
                     <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         {items.map(item => <li key={item.id} className="rounded-2xl border border-[#722F37]/15 bg-white p-4 shadow-sm">
                             {item.image_url ? <img className="mb-4 h-24 w-full rounded-lg object-cover" src={item.image_url} alt="" loading="lazy" />
@@ -176,7 +222,7 @@ export default function Home({ demo, demoAvailable, stalls }: Props) {
                     </ul>
                 </section>) : comparing.length > 0 && <section className={panel} aria-label="Price comparison">
                     <ul className="divide-y divide-[#722F37]/15">{comparing.map(({ stall, item }) => <li key={item.id} className="grid grid-cols-[1fr_auto] gap-3 py-3">
-                        <div><strong>{item.name}</strong><p className="text-sm">{stall.name} · {item.available ? 'Available' : 'Out of Stock'}</p></div>
+                        <div><strong>{item.name}</strong><p className="flex flex-wrap items-center gap-2 text-sm">{stall.name}<StallStatus stall={stall} /> · {item.available ? 'Available' : 'Out of Stock'}</p></div>
                         <span className="font-semibold text-[#722F37]">{money(item.price)}</span>
                     </li>)}</ul>
                 </section>}
@@ -184,8 +230,13 @@ export default function Home({ demo, demoAvailable, stalls }: Props) {
 
             {tab === 'Meal Suggestions' && (budget === null ? <p className={panel}>Enter a budget and select Find recommendations to see suggestions.</p> : <>
                 <h2 className="font-serif text-3xl text-[#722F37]">{category ? labels[category] : 'Food'} within {money(budget)}</h2>
-                {stalls && !stalls.some(stall => stall.canRecommend && stall.items.some(item => fitsBudget(item, category, budget))) &&
-                    <p className={panel}>No suggestions fit this budget at an eligible stall.</p>}
+                {emptyReason && <p className={panel} role="status">
+                    {category && emptyReason === 'closed'
+                        ? 'All stalls in this selection are currently closed. Please visit again during their operating hours.'
+                        : category && emptyReason === 'no_hours_today'
+                            ? 'No stalls in this selection are scheduled to operate today. Check their operating hours below.'
+                            : emptyMessages[emptyReason]}
+                </p>}
                 {stalls?.filter(stall => stall.canRecommend).map(stall => {
                     const offset = offsets[stall.id] ?? 0;
                     const generator = suggestions(stall.items, category, budget);
@@ -208,6 +259,10 @@ export default function Home({ demo, demoAvailable, stalls }: Props) {
                         {results.length > 5 && <button type="button" className={secondary} onClick={() => setOffsets(previous => ({ ...previous, [stall.id]: offset + 5 }))}>Show another 5 suggestions</button>}
                     </section>;
                 })}
+                {stalls?.filter(stall => !stall.canRecommend).map(stall => <section key={stall.id} className={panel}>
+                    <h3 className="mb-3 flex flex-wrap items-center gap-2 font-serif text-2xl text-[#722F37]">{stall.name}<StallStatus stall={stall} /></h3>
+                    <StallHours stall={stall} />
+                </section>)}
             </>)}
 
             {selection && <section id="selected-food" tabIndex={-1} className={panel} aria-label="Selected food">

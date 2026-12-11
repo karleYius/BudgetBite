@@ -1,6 +1,24 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { suggestions } from '../../resources/js/Pages/Student/recommendations.ts';
+import { recommendationEmptyReason, suggestions } from '../../resources/js/Pages/Student/recommendations.ts';
+
+test('empty suggestions distinguish closed stalls, days off, stock and budget', () => {
+    const meal = { id: 1, name: 'Rice meal', category: 'meals', price: 7500, available: true, description: null };
+    const open = { id: 1, name: 'Campus Cafe', canRecommend: true, operatingToday: true, status: 'open', items: [meal] };
+    const closed = { ...open, canRecommend: false, status: 'after_closing' };
+    const soldOut = { ...open, items: [{ ...meal, available: false }] };
+    const dayOff = { ...closed, status: 'no_hours_today', operatingToday: false };
+
+    assert.equal(recommendationEmptyReason([closed], null, 10000), 'closed');
+    assert.equal(recommendationEmptyReason([{ ...closed, status: 'before_opening' }], null, 10000), 'closed');
+    assert.equal(recommendationEmptyReason([{ ...closed, status: 'temporary_closure' }], null, 10000), 'closed');
+    assert.equal(recommendationEmptyReason([dayOff], null, 10000), 'no_hours_today');
+    assert.equal(recommendationEmptyReason([soldOut, closed], null, 10000), 'stock');
+    assert.equal(recommendationEmptyReason([open, closed], null, 5000), 'budget');
+    assert.equal(recommendationEmptyReason([{ ...open, items: [{ ...meal, category: 'drinks' }] }, closed], 'meals', 10000), 'closed');
+    assert.equal(recommendationEmptyReason([open], 'drinks', 10000), 'stock');
+    assert.equal(recommendationEmptyReason([open], 'meals', 7500), null);
+});
 
 test('recommendations include breakfast, lunch and dinner foods without a time selection', () => {
     const items = [

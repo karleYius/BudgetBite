@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Stall;
 use App\Services\FoodImages;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -34,7 +35,7 @@ class StudentMenuController extends Controller
         return Stall::query()->where('is_active', true)
             ->with([
                 'currentVendorAssignment.vendor' => fn ($query) => $query->select('id', 'role', 'suspended_at', 'deleted_at'),
-                'operatingHours' => fn ($query) => $query->where('iso_day_of_week', $now->isoWeekday()),
+                'operatingHours' => fn ($query) => $query->orderBy('iso_day_of_week')->orderBy('opens_at'),
                 'closures' => fn ($query) => $query->where('starts_at', '<=', $instant)
                     ->where(fn ($query) => $query->whereNull('ends_at')->orWhere('ends_at', '>', $instant))
                     ->where(fn ($query) => $query->whereNull('reopened_at')->orWhere('reopened_at', '>', $instant)),
@@ -46,10 +47,7 @@ class StudentMenuController extends Controller
             ])->orderBy('name')->orderBy('id')->get()
             ->map(function (Stall $stall) use ($now, $categories): array {
                 $vendor = $stall->currentVendorAssignment?->vendor;
-                $clock = $now->format('H:i:s');
-                $open = $stall->closures->isEmpty() && $stall->operatingHours->contains(
-                    fn ($hours) => $hours->opens_at <= $clock && $clock < $hours->closes_at
-                );
+                $availability = $this->availability($stall, $now, $vendor?->role === 'vendor' && $vendor->canAuthenticate());
 
                 $replacements = [];
                 foreach ($stall->foodListings->where('listing_type', 'temporary')->sortBy([
@@ -75,7 +73,7 @@ class StudentMenuController extends Controller
                 return [
                     'id' => $stall->id,
                     'name' => $stall->name,
-                    'canRecommend' => $open && $vendor?->role === 'vendor' && $vendor->canAuthenticate(),
+                    ...$availability,
                     'items' => $stall->foodListings
                         ->reject(fn ($listing) => array_key_exists($listing->id, $replacements))
                         ->filter(fn ($listing) => in_array($listing->category?->slug, $categories, true))
@@ -90,5 +88,61 @@ class StudentMenuController extends Controller
                         ])->values()->all(),
                 ];
             })->all();
+    }
+
+    private function availability(Stall $stall, Carbon $now, bool $hasVendor): array
+    {
+        $hours = $stall->operatingHours->groupBy('iso_day_of_week');
+        $today = $hours->get($now->isoWeekday(), collect());
+        $clock = $now->format('H:i:s');
+        $insideHours = $today->contains(fn ($window) => $window->opens_at <= $clock && $clock < $window->closes_at);
+        $status = match (true) {
+            $stall->closures->isNotEmpty() => 'temporary_closure',
+            $today->isEmpty() => 'no_hours_today',
+            $clock < $today->first()->opens_at => 'before_opening',
+            $clock >= $today->max('closes_at') => 'after_closing',
+            ! $insideHours => 'between_hours',
+            ! $hasVendor => 'unavailable',
+            default => 'open',
+        };
+        $nextOpening = null;
+        if ($hasVendor && $status !== 'open') {
+            $resumeAt = $now;
+            foreach ($stall->closures as $closure) {
+                $end = collect([$closure->ends_at, $closure->reopened_at])->filter()->min();
+                if ($end === null) {
+                    $resumeAt = null;
+                    break;
+                }
+                if ($end > $resumeAt) {
+                    $resumeAt = $end->setTimezone('Asia/Manila');
+                }
+            }
+
+            if ($resumeAt !== null) {
+                $day = $resumeAt->copy()->startOfDay();
+                for ($offset = 0; $offset <= 7; $offset++, $day->addDay()) {
+                    $resumeClock = $offset === 0 ? $resumeAt->format('H:i:s') : '00:00:00';
+                    $window = $hours->get($day->isoWeekday())?->first(fn ($window) => $window->closes_at > $resumeClock);
+                    if ($window) {
+                        $time = max($window->opens_at, $resumeClock);
+                        $nextOpening = $day->toDateString().'T'.$time.$day->format('P');
+                        break;
+                    }
+                }
+            }
+        }
+
+        return [
+            'canRecommend' => $status === 'open',
+            'status' => $status,
+            'operatingToday' => $today->isNotEmpty(),
+            'hours' => $stall->operatingHours->map(fn ($window) => [
+                'day' => $window->iso_day_of_week,
+                'opensAt' => $window->opens_at,
+                'closesAt' => $window->closes_at,
+            ])->all(),
+            'nextOpening' => $nextOpening,
+        ];
     }
 }
