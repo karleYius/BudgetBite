@@ -1,5 +1,6 @@
 import ManagementPage, { button, card, field, Pagination } from '@/Components/ManagementPage';
 import BackLink from '@/Components/BackLink';
+import DeleteStallButton from '@/Components/DeleteStallButton';
 import { Link, useForm } from '@inertiajs/react';
 import { Store } from 'lucide-react';
 
@@ -69,6 +70,7 @@ export default function Stalls({ stalls, vendors, feedback }: {
         {stalls.data.map(stall => <article key={stall.id} className={card}>
             <StallForm stall={stall} />
             <CurrentAssignment stall={stall} vendors={vendors} />
+            {!stall.current_vendor_assignment && <DeleteStallButton stall={stall} />}
         </article>)}
         <Pagination previous={stalls.prev_page_url} next={stalls.next_page_url} />
     </ManagementPage>;

@@ -1,5 +1,6 @@
 import ManagementPage, { button, card, field, Pagination } from '@/Components/ManagementPage';
 import BackLink from '@/Components/BackLink';
+import DeleteStallButton from '@/Components/DeleteStallButton';
 import { useForm, usePage } from '@inertiajs/react';
 import { FormEvent, useState } from 'react';
 
@@ -12,6 +13,7 @@ type Listing = {
     archived: boolean; publication: string | null; authorized_price: string | null; can_copy: boolean;
 };
 type Props = {
+    canDeleteStall?: boolean;
     stall: Stall | null; feedback?: string; closures?: { reason: string | null } | null; hours?: Hours[];
     categories?: Choice[]; administrators?: Choice[];
     listings?: { data: Listing[]; prev_page_url: string | null; next_page_url: string | null };
@@ -26,7 +28,7 @@ function Errors({ errors }: { errors: Record<string, string> }) {
     </ul>;
 }
 
-export default function Stalls({ stall, feedback, closures, hours = [], categories = [], administrators = [], listings }: Props) {
+export default function Stalls({ stall, canDeleteStall, feedback, closures, hours = [], categories = [], administrators = [], listings }: Props) {
     const admin = usePage().props.auth.user.role === 'administrator';
     const closure = useForm({ reason: '' });
     const assistance = useForm({ details: '' });
@@ -40,6 +42,7 @@ export default function Stalls({ stall, feedback, closures, hours = [], categori
         {!stall ? <p className={card}>You have no active stall assignment. Please contact an administrator in person.</p> : <>
             <section className={card}>
                 <h2 className="text-xl font-semibold">{stall.name}</h2><p>{stall.location}</p>
+                {admin && canDeleteStall && <DeleteStallButton stall={stall} />}
                 {closures && <p role="status">Temporarily closed{closures.reason && ` · ${closures.reason}`}</p>}
                 {stall.is_active && <form className="space-y-3" onSubmit={event => {
                     event.preventDefault();

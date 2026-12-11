@@ -17,6 +17,28 @@ class VendorAndStallManagementTest extends TestCase
 {
     use UsesAuthenticationDatabase;
 
+    public function test_only_an_administrator_can_delete_a_stall_without_a_current_assignment(): void
+    {
+        $admin = User::factory()->create(['role' => 'administrator']);
+        $vendor = User::factory()->create(['role' => 'vendor']);
+        $stall = Stall::create(['name' => 'Test stall', 'location' => 'Campus']);
+        $url = route('admin.stalls.destroy', $stall);
+
+        $this->delete($url)->assertRedirect(route('login'));
+        $this->actingAs($vendor)->delete($url)->assertForbidden();
+        $this->actingAs($admin)->post(route('admin.stalls.assignments.store', $stall), ['vendor_id' => $vendor->id])
+            ->assertSessionHasNoErrors();
+        $this->deleteJson($url)->assertUnprocessable()->assertJsonValidationErrors('stall');
+        $this->assertNotSoftDeleted($stall);
+
+        $assignment = $stall->currentVendorAssignment()->sole();
+        $this->post(route('admin.stalls.assignments.end', [$stall->id, $assignment->id]))->assertSessionHasNoErrors();
+        $this->delete($url)->assertRedirect(route('admin.stalls.index'));
+        $this->assertSoftDeleted($stall);
+        $this->assertDatabaseHas('stall_vendor_assignments', ['id' => $assignment->id, 'stall_id' => $stall->id]);
+        $this->assertNotSoftDeleted($vendor);
+    }
+
     public function test_administrators_create_vendors_with_password_setup_and_resend(): void
     {
         Notification::fake();

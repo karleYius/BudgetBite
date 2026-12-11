@@ -54,6 +54,19 @@ class StallController extends Controller
         return back()->with('stall_feedback', 'Stall updated.');
     }
 
+    public function destroy(Request $request, Stall $stall): RedirectResponse
+    {
+        $this->withLockedStall($request, $stall, function (Stall $locked): void {
+            if ($locked->currentVendorAssignment()->exists()) {
+                throw ValidationException::withMessages(['stall' => 'End the current vendor assignment before deleting this stall.']);
+            }
+
+            $locked->delete();
+        });
+
+        return to_route('admin.stalls.index')->with('stall_feedback', 'Stall deleted.');
+    }
+
     public function assign(Request $request, Stall $stall): RedirectResponse
     {
         $data = $request->validate(['vendor_id' => 'required|integer|min:1']);

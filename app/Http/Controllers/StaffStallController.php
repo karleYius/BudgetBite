@@ -97,6 +97,7 @@ class StaffStallController extends Controller
 
         return Inertia::render('Vendor/Stalls', [
             'stall' => $stall->only(['id', 'name', 'location', 'is_active']),
+            'canDeleteStall' => $admin && ! $stall->currentVendorAssignment()->exists(),
             'closures' => $closing?->only(['id', 'reason']),
             'hours' => $stall->operatingHours()->orderBy('iso_day_of_week')->orderBy('opens_at')
                 ->get(['iso_day_of_week', 'opens_at', 'closes_at']),

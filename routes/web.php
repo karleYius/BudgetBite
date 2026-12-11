@@ -67,6 +67,7 @@ Route::middleware(['auth', RequireAdministrator::class])->prefix('admin/stalls')
     Route::get('/{stall}', [StaffStallController::class, 'show'])->name('show');
     Route::put('/{stall}/hours', [StaffStallController::class, 'hours'])->name('hours');
     Route::patch('/{stall}', [StallController::class, 'update'])->name('update');
+    Route::delete('/{stall}', [StallController::class, 'destroy'])->name('destroy');
     Route::post('/{stall}/assignments', [StallController::class, 'assign'])->name('assignments.store');
     Route::post('/{stall}/assignments/{assignment}/end', [StallController::class, 'end'])
         ->whereNumber('assignment')->name('assignments.end');
