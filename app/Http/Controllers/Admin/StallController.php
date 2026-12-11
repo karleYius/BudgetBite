@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\FoodPriceAuthorization;
 use App\Models\Stall;
 use App\Models\StallVendorAssignment;
 use App\Models\User;
@@ -43,7 +44,12 @@ class StallController extends Controller
             'is_active' => 'required|boolean',
         ]);
 
-        $this->withLockedStall($request, $stall, fn (Stall $locked) => $locked->forceFill($data)->save());
+        $this->withLockedStall($request, $stall, function (Stall $locked) use ($data): void {
+            $locked->forceFill($data)->save();
+            if ($locked->wasChanged('is_active') && ! $locked->is_active) {
+                $this->revokePriceGrants($locked);
+            }
+        });
 
         return back()->with('stall_feedback', 'Stall updated.');
     }
@@ -89,10 +95,18 @@ class StallController extends Controller
                 $record->endedBy()->associate($administrator);
                 $record->ended_at = now();
                 $record->save();
+                $this->revokePriceGrants($locked);
             }
         });
 
         return back()->with('stall_feedback', 'Assignment ended.');
+    }
+
+    private function revokePriceGrants(Stall $stall): void
+    {
+        FoodPriceAuthorization::whereHas('foodListing', fn ($query) => $query->where('stall_id', $stall->id))
+            ->whereNull('used_at')->whereNull('revoked_at')->where('expires_at', '>', now())
+            ->update(['revoked_at' => now()]);
     }
 
     private function withLockedStall(Request $request, Stall $stall, callable $action): void

@@ -73,7 +73,7 @@ erDiagram
     food_categories ||..o{ food_listings : classifies
     users ||..o{ food_listings : creates_listing
     food_listings |o..o{ food_listings : copied_from
-    food_listings ||--|{ food_listing_meal_times : suits
+    food_listings ||--o{ food_listing_meal_times : "legacy data"
     food_listings ||..o{ food_price_authorizations : applies_to
     users ||..o{ food_price_authorizations : authorizes
     users ||..o{ food_price_authorizations : receives_authority
@@ -156,6 +156,6 @@ erDiagram
     }
 ```
 
-A listing has at least one meal-time classification at publication. That minimum is a transactional application rule. The unique approval links permit an independently created account or stall to exist without a registration request.
+Each listing has a food category. The meal-time table is retained for legacy data. The unique approval links permit an independently created account or stall to exist without a registration request.
 
 The `source_listing_id` relationship identifies the permanent offering that an active temporary publication replaces for recommendations, including through earlier copied periods. Both listing rows survive expiry. The `users` and assignment statuses let Laravel check whether at least one eligible vendor remains assigned to a stall. These rules use the fields shown here and the [database design](DATABASE_DESIGN.md).

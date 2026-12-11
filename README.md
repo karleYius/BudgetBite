@@ -1,5 +1,7 @@
 # BudgetBite
 
+Railway deployment and production verification are documented in the [deployment runbook](docs/DEPLOYMENT.md). See the [production readiness audit](docs/PRODUCTION_READINESS.md) for the existing implementation and release gates.
+
 BudgetBite is a university cafeteria project that will help students browse affordable food and find meal combinations within their budget. Vendors will manage listings and stalls, and administrators will manage cafeteria data and vendor accounts.
 
 ## Stack

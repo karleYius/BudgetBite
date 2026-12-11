@@ -10,7 +10,7 @@ Menu assistance is a lightweight request with a handler and resolution. For pric
 
 ## Publication and history
 
-Permanent and temporary listings share catalog and availability fields. Permanent rows have no publication window. Each temporary row contains a complete copy of the values needed for its own period. Reusing a permanent item or archived temporary offering copies its editable content and meal times into a new row with a new ID, a new time window and independently set stock and price. The source link records provenance. Edits to an original menu item cannot change a copied publication.
+Permanent and temporary listings share catalog and availability fields. Permanent rows have no publication window. Each temporary row contains a complete copy of the values needed for its own period. Reusing a permanent item or archived temporary offering copies its editable content into a new row with a new ID, a new time window and independently set stock and price. The source link records provenance. Edits to an original menu item cannot change a copied publication.
 
 An archive is a query over expired temporary rows. The publication window controls when an offering drops out of recommendations, even if there is no scheduled job. Preserve only the final state of each period, including its price, images, labels, classifications and stock verification. Editing a still-current period replaces its current details.
 
@@ -20,7 +20,7 @@ Food availability changes persist. Changing the stock status updates `availabili
 
 ## Classification, operating hours and recommendations
 
-Food categories are administrator-managed and describe what a food is. Fixed meal-time labels describe when it fits and are stored as a small relational mapping so a listing can suit both breakfast and lunch. The two uses of “snacks” can coexist independently.
+Meals, Snacks, and Drinks describe what the food is. Students can browse and get budget suggestions across all three categories, with an optional category filter. The existing meal-time mapping is retained for legacy data and the application ignores it.
 
 The campus timezone is `Asia/Manila` and prices use Philippine pesos (`PHP`), displayed as ₱. The design assumes a single campus. Store weekly hours as local wall-clock windows and period and closure boundaries as time-zone-aware instants. Schedule rows describe regular hours. Closure records override those hours until they end or are manually reopened. Reopening returns control to the weekly schedule and leaves stock as recorded. The design uses indexed candidate lookups and avoids a precomputed open flag that could drift.
 

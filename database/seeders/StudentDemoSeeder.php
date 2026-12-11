@@ -45,7 +45,7 @@ class StudentDemoSeeder extends Seeder
                 }
 
                 foreach ($entry['items'] as $item) {
-                    $listing = FoodListing::withTrashed()->firstOrCreate(
+                    FoodListing::withTrashed()->firstOrCreate(
                         ['stall_id' => $stall->id, 'name' => $item['name'], 'listing_type' => 'permanent'],
                         [
                             'food_category_id' => $categories[$item['category']]->id,
@@ -54,9 +54,6 @@ class StudentDemoSeeder extends Seeder
                             'availability_status' => $item['available'] ? 'available' : 'out_of_stock',
                         ],
                     );
-                    if ($listing->wasRecentlyCreated) {
-                        $listing->mealTimes()->create(['meal_time' => $item['category'] === 'meals' ? 'lunch' : 'snacks']);
-                    }
                 }
             }
         });

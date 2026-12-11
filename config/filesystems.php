@@ -2,6 +2,8 @@
 
 return [
 
+    'food_images' => env('FOOD_IMAGE_DISK', 'public'),
+
     /*
     |--------------------------------------------------------------------------
     | Default Filesystem Disk

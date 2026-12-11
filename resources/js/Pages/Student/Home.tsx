@@ -2,7 +2,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowRight, Cookie, CupSoda, Search, Store, Utensils } from 'lucide-react';
 import { createElement, FormEvent, useEffect, useState } from 'react';
 import heroImage from './budgetbite-hero.jpg';
-import { categories, Category, fittingDrinks, Item, Stall, Suggestion, suggestions } from './recommendations';
+import { categories, Category, fitsBudget, fittingDrinks, Item, Stall, Suggestion, suggestions } from './recommendations';
 
 const peso = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const money = (cents: number) => peso.format(cents / 100);
@@ -19,7 +19,7 @@ type Selection = { stallId: number; itemIds: number[]; drinkId?: number };
 
 export default function Home({ demo, demoAvailable, stalls }: Props) {
     const { auth } = usePage().props;
-    const [category, setCategory] = useState<Category>('meals');
+    const [category, setCategory] = useState<Category | null>(null);
     const [budgetInput, setBudgetInput] = useState('');
     const [budget, setBudget] = useState<number | null>(null);
     const [budgetError, setBudgetError] = useState('');
@@ -30,9 +30,19 @@ export default function Home({ demo, demoAvailable, stalls }: Props) {
     const [sort, setSort] = useState('price');
     const [offsets, setOffsets] = useState<Record<number, number>>({});
     const [selection, setSelection] = useState<Selection | null>(null);
+    const [menuLoadFailed, setMenuLoadFailed] = useState(false);
 
+    const loadMenu = () => {
+        setMenuLoadFailed(false);
+        let loaded = false;
+        router.reload({
+            only: ['stalls'],
+            onSuccess: () => { loaded = true; },
+            onFinish: visit => { if (!visit.cancelled && !loaded) setMenuLoadFailed(true); },
+        });
+    };
     useEffect(() => {
-        router.reload({ only: ['stalls'] });
+        loadMenu();
         if (demo) return;
         const timer = window.setInterval(() => router.reload({ only: ['stalls'] }), 30000);
         return () => window.clearInterval(timer);
@@ -46,7 +56,7 @@ export default function Home({ demo, demoAvailable, stalls }: Props) {
     const currentDrink = drink?.available && baseTotal + drink.price <= (budget ?? 0) ? drink : undefined;
     const total = baseTotal + (currentDrink?.price ?? 0);
     const selectionUnavailable = !selectedStall?.canRecommend || selectedItems.some(item => !item?.available) || baseTotal > (budget ?? 0);
-    const drinks = selectionUnavailable || category === 'drinks' || !selectedStall
+    const drinks = selectionUnavailable || validItems[0]?.category === 'drinks' || !selectedStall
         ? [] : fittingDrinks(selectedStall, (budget ?? 0) - baseTotal);
 
     const submitBudget = (event: FormEvent<HTMLFormElement>) => {
@@ -63,7 +73,7 @@ export default function Home({ demo, demoAvailable, stalls }: Props) {
         setTab('Meal Suggestions');
     };
 
-    const chooseCategory = (value: Category) => {
+    const chooseCategory = (value: Category | null) => {
         setCategory(value);
         setOffsets({});
         setSelection(null);
@@ -72,7 +82,7 @@ export default function Home({ demo, demoAvailable, stalls }: Props) {
     const listed = (stalls ?? []).filter(stall => !stallFilter || String(stall.id) === stallFilter);
     const groups = listed.map(stall => ({
         stall,
-        items: stall.items.filter(item => item.category === category && (!available || item.available)
+        items: stall.items.filter(item => (category === null || item.category === category) && (!available || item.available)
             && item.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
             .sort((a, b) => sort === 'name' ? a.name.localeCompare(b.name) : sort === 'high' ? b.price - a.price : a.price - b.price),
     })).filter(group => group.items.length > 0);
@@ -116,6 +126,8 @@ export default function Home({ demo, demoAvailable, stalls }: Props) {
                     <fieldset>
                         <legend className="mb-2 font-semibold">Food category</legend>
                         <div className="flex flex-wrap gap-2">
+                            <button type="button" aria-pressed={category === null} className={category === null ? primary : secondary}
+                                onClick={() => chooseCategory(null)}>All categories</button>
                             {categories.map(value => <button key={value} type="button" aria-pressed={category === value}
                                 className={`${category === value ? primary : secondary} inline-flex items-center gap-2`} onClick={() => chooseCategory(value)}>{createElement(categoryIcons[value], { size: 17, 'aria-hidden': true })}{labels[value]}</button>)}
                         </div>
@@ -128,7 +140,9 @@ export default function Home({ demo, demoAvailable, stalls }: Props) {
                 {tabs.map(value => <button key={value} type="button" aria-pressed={tab === value} onClick={() => setTab(value)}
                     className={tab === value ? primary : secondary}>{value}</button>)}
             </nav>
-            {stalls === undefined && <p role="status">Loading the menu…</p>}
+            {stalls === undefined && (menuLoadFailed
+                ? <div className={panel} role="status">The menu couldn’t load. <button className={secondary} type="button" onClick={loadMenu}>Try again</button></div>
+                : <p role="status">Loading the menu…</p>)}
 
             {tab !== 'Meal Suggestions' && <>
                 <section aria-label="Menu filters" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -146,14 +160,15 @@ export default function Home({ demo, demoAvailable, stalls }: Props) {
                         <input type="checkbox" checked={available} className="rounded text-[#722F37]" onChange={event => setAvailable(event.target.checked)} /> Available only
                     </label>
                 </section>
-                {stalls && groups.length === 0 && <p className={panel}>No matching {labels[category].toLowerCase()} found.</p>}
+                {stalls && groups.length === 0 && <p className={panel}>No matching {category ? labels[category].toLowerCase() : 'food'} found.</p>}
                 {tab === 'Browse Menu' ? groups.map(({ stall, items }) => <section key={stall.id} className={panel}>
                     <h2 className="mb-4 flex items-center gap-2 font-serif text-2xl text-[#722F37]"><Store size={19} aria-hidden="true" />{stall.name}</h2>
                     <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         {items.map(item => <li key={item.id} className="rounded-2xl border border-[#722F37]/15 bg-white p-4 shadow-sm">
-                            <div aria-hidden="true" className="mb-4 flex h-24 items-center justify-center rounded-lg bg-[#EFDFBB]/60 text-[#722F37]">
-                                {item.category === 'drinks' ? <CupSoda /> : <Utensils />}
-                            </div>
+                            {item.image_url ? <img className="mb-4 h-24 w-full rounded-lg object-cover" src={item.image_url} alt="" loading="lazy" />
+                                : <div aria-hidden="true" className="mb-4 flex h-24 items-center justify-center rounded-lg bg-[#EFDFBB]/60 text-[#722F37]">
+                                    {item.category === 'drinks' ? <CupSoda /> : <Utensils />}
+                                </div>}
                             <div className="flex justify-between gap-2"><span className="min-w-0 break-words font-semibold">{item.name}</span><span className="shrink-0 font-bold tabular-nums text-[#722F37]">{money(item.price)}</span></div>
                             {item.description && <p className="mt-1 text-sm">{item.description}</p>}
                             <p className={`mt-3 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${item.available ? 'bg-emerald-50 text-emerald-800' : 'bg-[#EFDFBB] text-[#722F37]'}`}>{item.available ? 'Available' : 'Out of Stock'}</p>
@@ -168,8 +183,8 @@ export default function Home({ demo, demoAvailable, stalls }: Props) {
             </>}
 
             {tab === 'Meal Suggestions' && (budget === null ? <p className={panel}>Enter a budget and select Find recommendations to see suggestions.</p> : <>
-                <h2 className="font-serif text-3xl text-[#722F37]">{labels[category]} within {money(budget)}</h2>
-                {stalls?.filter(stall => stall.canRecommend && stall.items.some(item => item.category === category && item.available && item.price > 0 && item.price <= budget)).length === 0 &&
+                <h2 className="font-serif text-3xl text-[#722F37]">{category ? labels[category] : 'Food'} within {money(budget)}</h2>
+                {stalls && !stalls.some(stall => stall.canRecommend && stall.items.some(item => fitsBudget(item, category, budget))) &&
                     <p className={panel}>No suggestions fit this budget at an eligible stall.</p>}
                 {stalls?.filter(stall => stall.canRecommend).map(stall => {
                     const offset = offsets[stall.id] ?? 0;

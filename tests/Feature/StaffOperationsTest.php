@@ -1,0 +1,163 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\FoodCategory;
+use App\Models\Stall;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Concerns\UsesAuthenticationDatabase;
+use Tests\TestCase;
+
+class StaffOperationsTest extends TestCase
+{
+    use UsesAuthenticationDatabase;
+
+    public function test_vendor_ownership_admin_price_grants_and_listing_lifecycle(): void
+    {
+        [$admin, $vendor, $stall] = $this->assignedStall();
+        $outsider = User::factory()->create();
+        $category = FoodCategory::create(['name' => 'Meals', 'slug' => 'meals']);
+        $payload = ['name' => 'Grilled fish', 'food_category_id' => $category->id, 'price' => '75.00', 'availability_status' => 'available'];
+
+        $this->actingAs($outsider)->post(route('staff.stalls.listings.store', $stall), $payload)->assertForbidden();
+        $this->actingAs($admin)->post(route('staff.stalls.listings.store', $stall), $payload)->assertForbidden();
+        $this->actingAs($vendor)->post(route('staff.stalls.listings.store', $stall), $payload)->assertRedirect()->assertSessionHasNoErrors();
+        $listing = $stall->foodListings()->sole();
+        $params = [$stall, $listing];
+        $this->assertSame('75.00', $listing->price);
+
+        $changed = array_replace($payload, ['price' => '80.00']);
+        $this->actingAs($admin)->postJson(route('staff.stalls.listings.update', $params), $changed)
+            ->assertUnprocessable()->assertJsonValidationErrors('price');
+        $this->actingAs($vendor)->post(route('staff.stalls.listings.authorize', $params), [
+            'administrator_id' => $admin->id, 'price' => '80.00',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post(route('staff.stalls.listings.update', $params), $changed)
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('80.00', $listing->refresh()->price);
+        $this->assertNotNull($listing->priceAuthorizations()->sole()->used_at);
+        $this->postJson(route('staff.stalls.listings.update', $params), $payload)
+            ->assertUnprocessable()->assertJsonValidationErrors('price');
+        $this->patch(route('staff.stalls.listings.availability', $params), ['availability_status' => 'out_of_stock'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('out_of_stock', $listing->refresh()->availability_status);
+        $this->delete(route('staff.stalls.listings.archive', $params))->assertRedirect();
+        $this->assertSoftDeleted($listing);
+    }
+
+    public function test_authorized_listing_images_can_be_replaced_and_removed(): void
+    {
+        [, $vendor, $stall] = $this->assignedStall();
+        config(['filesystems.food_images' => 'public']);
+        $disk = Storage::fake('public');
+        $category = FoodCategory::create(['name' => 'Snacks', 'slug' => 'snacks']);
+        $payload = ['name' => 'Turon', 'food_category_id' => $category->id, 'price' => '25.00', 'availability_status' => 'available'];
+        $image = fn () => new UploadedFile(resource_path('js/Pages/Student/budgetbite-hero.jpg'), 'food.jpg', 'image/jpeg', null, true);
+
+        $this->actingAs($vendor)->post(route('staff.stalls.listings.store', $stall), $payload + [
+            'image' => UploadedFile::fake()->createWithContent('fake.svg', '<svg/>'),
+        ])->assertSessionHasErrors('image');
+        $this->post(route('staff.stalls.listings.store', $stall), $payload + ['image' => $image()])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $listing = $stall->foodListings()->sole();
+        $key = $listing->image_object_key;
+        $disk->assertExists($key);
+
+        $this->post(route('staff.stalls.listings.update', [$stall, $listing]), $payload + ['image' => $image()])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $replacement = $listing->refresh()->image_object_key;
+        $this->assertNotSame($key, $replacement);
+        $disk->assertMissing($key);
+        $disk->assertExists($replacement);
+
+        $this->post(route('staff.stalls.listings.update', [$stall, $listing]), $payload + ['remove_image' => true])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertNull($listing->refresh()->image_object_key);
+        $disk->assertMissing($replacement);
+    }
+
+    public function test_closure_and_reopening_change_recommendations_without_changing_weekly_hours(): void
+    {
+        [$admin, $vendor, $stall] = $this->assignedStall();
+        $this->travelTo(Carbon::parse('2026-12-14 11:00:00', 'Asia/Manila'));
+        $hours = ['iso_day_of_week' => 1, 'opens_at' => '07:00:00', 'closes_at' => '17:00:00'];
+        $stall->operatingHours()->create($hours);
+        $route = route('staff.stalls.close', $stall);
+
+        $this->actingAs(User::factory()->create())->post($route)->assertForbidden();
+        $this->actingAs($vendor)->post($route, ['reason' => 'Equipment maintenance'])->assertRedirect();
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->reloadOnly('stalls',
+            fn (Assert $page) => $page->where('stalls.0.canRecommend', false)));
+
+        $this->travel(2)->seconds();
+        $this->actingAs($admin)->post(route('staff.stalls.reopen', $stall))->assertRedirect();
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->reloadOnly('stalls',
+            fn (Assert $page) => $page->where('stalls.0.canRecommend', true)));
+        $this->assertDatabaseHas('stall_operating_hours', $hours + ['stall_id' => $stall->id]);
+        $this->assertDatabaseCount('stall_operating_hours', 1);
+    }
+
+    public function test_stall_review_and_assistance_enforce_administrator_permissions(): void
+    {
+        $admin = User::factory()->create(['role' => 'administrator']);
+        $vendor = User::factory()->create();
+        $this->actingAs($vendor)->post(route('vendor.stalls.applications.store'), [
+            'requested_name' => 'North Cafe', 'requested_location' => 'Campus',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $application = DB::table('stall_registration_requests')->sole();
+        $review = route('admin.operations.review', $application->id);
+        $this->post($review, ['decision' => 'approved'])->assertForbidden();
+        $this->actingAs($admin)->post($review, ['decision' => 'approved'])->assertRedirect()->assertSessionHasNoErrors();
+        $stall = $vendor->assignedStalls()->sole();
+        $this->assertSame('North Cafe', $stall->name);
+        $this->postJson($review, ['decision' => 'approved'])->assertUnprocessable();
+        $this->assertDatabaseCount('stalls', 1);
+        $this->actingAs($vendor)->post(route('staff.stalls.assistance', $stall), ['details' => 'Please review our menu.'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $assistance = DB::table('menu_assistance_requests')->sole();
+        $resolve = route('admin.operations.assistance', $assistance->id);
+        $this->patch($resolve, ['status' => 'resolved'])->assertForbidden();
+        $this->actingAs($admin)->patch($resolve, ['status' => 'resolved'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('menu_assistance_requests', ['id' => $assistance->id, 'status' => 'resolved', 'handled_by_user_id' => $admin->id]);
+        $this->get(route('admin.operations.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Admin/Operations')->where('summary.Unresolved assistance requests', 0));
+    }
+
+    public function test_temporary_copy_replaces_the_permanent_listing_only_during_the_manila_publication_day(): void
+    {
+        [, $vendor, $stall] = $this->assignedStall();
+        $this->travelTo(Carbon::parse('2026-12-13 23:59:59', 'Asia/Manila'));
+        $category = FoodCategory::create(['name' => 'Meals', 'slug' => 'meals']);
+        $base = ['name' => 'Fish', 'food_category_id' => $category->id, 'price' => '60.00', 'availability_status' => 'available'];
+        $url = route('staff.stalls.listings.store', $stall);
+        $this->actingAs($vendor)->post($url, $base)->assertSessionHasNoErrors();
+        $original = $stall->foodListings()->sole();
+        $this->post($url, array_replace($base, [
+            'price' => '55.00', 'source_listing_id' => $original->id,
+            'starts_on' => '2026-12-14', 'ends_on' => '2026-12-14',
+        ]))->assertSessionHasNoErrors();
+
+        foreach (['2026-12-13 23:59:59' => 6000, '2026-12-14 00:00:00' => 5500, '2026-12-15 00:00:00' => 6000] as $time => $price) {
+            $this->travelTo(Carbon::parse($time, 'Asia/Manila'));
+            $this->get('/')->assertInertia(fn (Assert $page) => $page->reloadOnly('stalls',
+                fn (Assert $page) => $page->has('stalls.0.items', 1)->where('stalls.0.items.0.price', $price)));
+        }
+        $this->assertDatabaseCount('food_listings', 2);
+    }
+
+    private function assignedStall(): array
+    {
+        $admin = User::factory()->create(['role' => 'administrator']);
+        $vendor = User::factory()->create();
+        $stall = Stall::create(['name' => 'Campus Cafe', 'location' => 'Campus']);
+        $this->actingAs($admin)->post(route('admin.stalls.assignments.store', $stall), ['vendor_id' => $vendor->id])
+            ->assertRedirect()->assertSessionHasNoErrors();
+
+        return [$admin, $vendor, $stall];
+    }
+}

@@ -52,11 +52,6 @@ class FoodListing extends Model
         return $this->hasMany(FoodListing::class, 'source_listing_id');
     }
 
-    public function mealTimes(): HasMany
-    {
-        return $this->hasMany(FoodListingMealTime::class);
-    }
-
     public function priceAuthorizations(): HasMany
     {
         return $this->hasMany(FoodPriceAuthorization::class);

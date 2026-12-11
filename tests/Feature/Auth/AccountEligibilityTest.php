@@ -39,7 +39,7 @@ class AccountEligibilityTest extends TestCase
             $this->post('/login', ['email' => strtoupper($user->email), 'password' => 'password'])
                 ->assertRedirect(route('dashboard'));
             $this->assertAuthenticatedAs($user);
-            $this->get('/dashboard')->assertRedirect(route($role === 'administrator' ? 'admin.vendors.index' : 'vendor.stalls.index'));
+            $this->get('/dashboard')->assertRedirect(route($role === 'administrator' ? 'admin.operations.index' : 'vendor.stalls.index'));
             $this->get(route('admin.vendor-applications.index'))->assertStatus($role === 'administrator' ? 200 : 403);
 
             $csrf = session()->token();

@@ -3,12 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Models\Stall;
+use App\Services\FoodImages;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class StudentMenuController extends Controller
 {
+    public function __construct(private FoodImages $images) {}
+
     public function __invoke(Request $request): Response
     {
         $demo = app()->environment('local', 'testing') && $request->boolean('demo');
@@ -25,19 +28,20 @@ class StudentMenuController extends Controller
     private function catalog(): array
     {
         $now = now('Asia/Manila');
+        $instant = $now->copy()->utc()->format('Y-m-d H:i:sP');
         $categories = ['meals', 'snacks', 'drinks'];
 
         return Stall::query()->where('is_active', true)
             ->with([
                 'currentVendorAssignment.vendor' => fn ($query) => $query->select('id', 'role', 'suspended_at', 'deleted_at'),
                 'operatingHours' => fn ($query) => $query->where('iso_day_of_week', $now->isoWeekday()),
-                'closures' => fn ($query) => $query->where('starts_at', '<=', $now)
-                    ->where(fn ($query) => $query->whereNull('ends_at')->orWhere('ends_at', '>', $now))
-                    ->where(fn ($query) => $query->whereNull('reopened_at')->orWhere('reopened_at', '>', $now)),
+                'closures' => fn ($query) => $query->where('starts_at', '<=', $instant)
+                    ->where(fn ($query) => $query->whereNull('ends_at')->orWhere('ends_at', '>', $instant))
+                    ->where(fn ($query) => $query->whereNull('reopened_at')->orWhere('reopened_at', '>', $instant)),
                 'foodListings' => fn ($query) => $query->where('is_active', true)
                     ->where(fn ($query) => $query->where('listing_type', 'permanent')
                         ->orWhere(fn ($query) => $query->where('listing_type', 'temporary')
-                            ->where('starts_at', '<=', $now)->where('ends_at', '>', $now)))
+                            ->where('starts_at', '<=', $instant)->where('ends_at', '>', $instant)))
                     ->with('category:id,slug')->orderBy('id'),
             ])->orderBy('name')->orderBy('id')->get()
             ->map(function (Stall $stall) use ($now, $categories): array {
@@ -82,6 +86,7 @@ class StudentMenuController extends Controller
                             'category' => $listing->category->slug,
                             'price' => (int) str_replace('.', '', $listing->price),
                             'available' => $listing->availability_status === 'available',
+                            'image_url' => $this->images->url($listing->image_object_key),
                         ])->values()->all(),
                 ];
             })->all();

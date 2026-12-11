@@ -1,42 +1,47 @@
 <?php
 
+use App\Http\Controllers\Admin\OperationsController;
 use App\Http\Controllers\Admin\StallController;
 use App\Http\Controllers\Admin\VendorAccountController;
 use App\Http\Controllers\Admin\VendorApplicationController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\StaffListingController;
+use App\Http\Controllers\StaffStallController;
 use App\Http\Controllers\StudentMenuController;
 use App\Http\Middleware\RequireAdministrator;
-use App\Models\Stall;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
 Route::get('/', StudentMenuController::class)->name('student.home');
 
 Route::get('/dashboard', function (Request $request) {
     return $request->user()->isEligibleAdministrator()
-        ? to_route('admin.vendors.index')
+        ? to_route('admin.operations.index')
         : to_route('vendor.stalls.index');
 })->middleware('auth')->name('dashboard');
 
 Route::middleware('auth')->prefix('vendor/stalls')->name('vendor.stalls.')->group(function () {
-    Route::get('/', function (Request $request) {
-        Gate::authorize('viewAssigned', Stall::class);
+    Route::get('/', [StaffStallController::class, 'index'])->name('index');
+    Route::post('/applications', [OperationsController::class, 'apply'])->name('applications.store')->middleware('throttle:10,1');
+    Route::get('/{stall}', [StaffStallController::class, 'showAssigned'])->name('show');
+});
 
-        return Inertia::render('Vendor/Stalls', [
-            'stall' => $request->user()->assignedStalls()->where('stalls.is_active', true)
-                ->orderBy('stalls.id')->first(['stalls.id', 'stalls.name', 'stalls.location'])
-                ?->only(['id', 'name', 'location']),
-        ]);
-    })->name('index');
-    Route::get('/{stall}', function (Stall $stall) {
-        Gate::authorize('view', $stall);
+Route::middleware(['auth', RequireAdministrator::class])->prefix('admin/operations')->name('admin.operations.')->group(function () {
+    Route::get('/', [OperationsController::class, 'index'])->name('index');
+    Route::post('/stall-applications/{application}', [OperationsController::class, 'review'])->name('review');
+    Route::patch('/assistance/{assistance}', [OperationsController::class, 'assistance'])->name('assistance');
+});
 
-        return Inertia::render('Vendor/Stalls', [
-            'stall' => $stall->only(['id', 'name', 'location']),
-        ]);
-    })->name('show');
+Route::middleware('auth')->prefix('staff/stalls/{stall}')->name('staff.stalls.')->group(function () {
+    Route::post('/close', [StaffStallController::class, 'close'])->name('close');
+    Route::post('/reopen', [StaffStallController::class, 'reopen'])->name('reopen');
+    Route::post('/assistance', [StaffStallController::class, 'assistance'])->name('assistance');
+    Route::post('/listings', [StaffListingController::class, 'store'])->name('listings.store');
+    Route::post('/listings/{listing}/edit', [StaffListingController::class, 'update'])->whereNumber('listing')->name('listings.update');
+    Route::patch('/listings/{listing}/availability', [StaffListingController::class, 'availability'])->whereNumber('listing')->name('listings.availability');
+    Route::post('/listings/{listing}/authorize-price', [StaffListingController::class, 'authorizePrice'])->whereNumber('listing')->name('listings.authorize');
+    Route::delete('/listings/{listing}/authorize-price', [StaffListingController::class, 'revokePrice'])->whereNumber('listing')->name('listings.revoke');
+    Route::delete('/listings/{listing}', [StaffListingController::class, 'archive'])->whereNumber('listing')->name('listings.archive');
 });
 
 Route::middleware('auth')->group(function () {
@@ -74,6 +79,8 @@ Route::middleware(['auth', RequireAdministrator::class])
 Route::middleware(['auth', RequireAdministrator::class])->prefix('admin/stalls')->name('admin.stalls.')->group(function () {
     Route::get('/', [StallController::class, 'index'])->name('index');
     Route::post('/', [StallController::class, 'store'])->name('store');
+    Route::get('/{stall}', [StaffStallController::class, 'show'])->name('show');
+    Route::put('/{stall}/hours', [StaffStallController::class, 'hours'])->name('hours');
     Route::patch('/{stall}', [StallController::class, 'update'])->name('update');
     Route::post('/{stall}/assignments', [StallController::class, 'assign'])->name('assignments.store');
     Route::post('/{stall}/assignments/{assignment}/end', [StallController::class, 'end'])

@@ -10,7 +10,7 @@ export default function Authenticated({
     children,
 }: PropsWithChildren<{ header?: ReactNode }>) {
     const user = usePage().props.auth.user;
-    const homeRoute = user.role === 'administrator' ? 'admin.vendors.index' : 'vendor.stalls.index';
+    const homeRoute = user.role === 'administrator' ? 'admin.operations.index' : 'vendor.stalls.index';
     const homeActive = route().current(user.role === 'administrator' ? 'admin.vendors.*' : 'vendor.stalls.*');
 
     const [showingNavigationDropdown, setShowingNavigationDropdown] =
@@ -33,8 +33,9 @@ export default function Authenticated({
                                     href={route(homeRoute)}
                                     active={homeActive}
                                 >
-                                    {user.role === 'administrator' ? 'Vendor accounts' : 'My stall'}
+                                    {user.role === 'administrator' ? 'Operations' : 'My stall'}
                                 </NavLink>
+                                {user.role === 'administrator' && <NavLink href={route('admin.vendors.index')} active={route().current('admin.vendors.*')}>Vendors</NavLink>}
                                 {user.role === 'administrator' && (
                                     <NavLink
                                         href={route('admin.stalls.index')}
@@ -145,8 +146,9 @@ export default function Authenticated({
                             href={route(homeRoute)}
                             active={homeActive}
                         >
-                            {user.role === 'administrator' ? 'Vendor accounts' : 'My stall'}
+                            {user.role === 'administrator' ? 'Operations' : 'My stall'}
                         </ResponsiveNavLink>
+                        {user.role === 'administrator' && <ResponsiveNavLink href={route('admin.vendors.index')} active={route().current('admin.vendors.*')}>Vendors</ResponsiveNavLink>}
                         {user.role === 'administrator' && (
                             <ResponsiveNavLink
                                 href={route('admin.stalls.index')}

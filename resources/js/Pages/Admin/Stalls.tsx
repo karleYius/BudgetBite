@@ -1,5 +1,5 @@
 import ManagementPage, { button, card, field, Pagination } from '@/Components/ManagementPage';
-import { useForm } from '@inertiajs/react';
+import { Link, useForm } from '@inertiajs/react';
 import { Store } from 'lucide-react';
 
 type Vendor = { id: number; name: string; email: string };
@@ -18,6 +18,7 @@ function StallForm({ stall }: { stall?: Stall }) {
         }
     }}>
         <h2 className="flex items-center gap-2 font-semibold"><Store size={20} aria-hidden="true" />{stall ? stall.name : 'Create a stall'}</h2>
+        {stall && <Link className="inline-block underline" href={route('admin.stalls.show', stall.id)}>Manage menu, hours, and closures</Link>}
         <div className="grid gap-3 sm:grid-cols-2">
             <label>Stall name<input className={field} required maxLength={150} value={form.data.name} onChange={event => form.setData('name', event.target.value)} /></label>
             <label>Location<input className={field} required maxLength={255} value={form.data.location} onChange={event => form.setData('location', event.target.value)} /></label>
