@@ -6,11 +6,13 @@ use App\Auth\PasswordLinkSender;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\VendorRegistrationRequest;
+use App\Rules\GmailAddress;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -48,11 +50,10 @@ class VendorApplicationController extends Controller
     public function approve(Request $request, VendorRegistrationRequest $application, PasswordLinkSender $sender): RedirectResponse
     {
         $vendor = $this->decide($request, $application, approve: true);
-        $delivery = $sender->send($vendor->email, $vendor->id);
+        $sender->deferVendorSetup($vendor);
 
-        return $this->redirectToReview('approved', $delivery === Password::RESET_LINK_SENT
-            ? 'Application approved. Password setup link sent.'
-            : 'Application approved. The setup link was not sent. Use Resend setup link to try again.');
+        return $this->redirectToReview('approved',
+            'Application approved. Password setup email requested. Use Resend setup link if it does not arrive.');
     }
 
     public function reject(Request $request, VendorRegistrationRequest $application): RedirectResponse
@@ -98,6 +99,10 @@ class VendorApplicationController extends Controller
                 $vendor = null;
 
                 if ($approve) {
+                    Validator::make(['application' => $application->email], [
+                        'application' => ['bail', 'required', 'email', 'max:255', new GmailAddress],
+                    ], ['application.email' => 'This application needs a valid Gmail address before it can be approved.'])->validate();
+
                     if (User::withTrashed()->where('email', $application->email)->exists()) {
                         throw $this->accountConflict();
                     }

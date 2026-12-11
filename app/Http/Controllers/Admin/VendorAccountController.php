@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Auth\PasswordLinkSender;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Rules\GmailAddress;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,7 +36,7 @@ class VendorAccountController extends Controller
 
         $attributes = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users')],
+            'email' => ['bail', 'required', 'string', 'email', 'max:255', new GmailAddress, Rule::unique('users')],
             'role' => 'missing',
         ]);
 
@@ -54,11 +55,10 @@ class VendorAccountController extends Controller
             throw ValidationException::withMessages(['email' => 'An account already uses this email.']);
         }
 
-        $sent = $sender->send($vendor->email, $vendor->id) === Password::RESET_LINK_SENT;
+        $sender->deferVendorSetup($vendor);
 
-        return to_route('admin.vendors.index')->with('vendor_review_feedback', $sent
-            ? 'Vendor created. Password setup link sent.'
-            : 'Vendor created. The setup link could not be sent. You can resend it from this page.');
+        return to_route('admin.vendors.index')->with('vendor_review_feedback',
+            'Vendor created. Password setup email requested. Use Resend setup link if it does not arrive.');
     }
 
     public function resend(User $vendor, PasswordLinkSender $sender): RedirectResponse

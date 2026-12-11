@@ -56,11 +56,20 @@ class PasswordResetTest extends TestCase
         $this->post('/forgot-password', ['email' => $user->email]);
 
         Notification::assertSentTo($user, ResetPassword::class, function ($notification) use ($user) {
+            foreach (['12345678', '23456789', '12345678!', 'abcdefgh', 'abcdefg ', 'Ab!1234', str_repeat('é', 36).'!'] as $weakPassword) {
+                $this->postJson('/reset-password', [
+                    'token' => $notification->token,
+                    'email' => $user->email,
+                    'password' => $weakPassword,
+                    'password_confirmation' => $weakPassword,
+                ])->assertUnprocessable()->assertJsonValidationErrors('password');
+            }
+
             $response = $this->post('/reset-password', [
                 'token' => $notification->token,
                 'email' => $user->email,
-                'password' => 'password',
-                'password_confirmation' => 'password',
+                'password' => 'Fern!Sky',
+                'password_confirmation' => 'Fern!Sky',
             ]);
 
             $response

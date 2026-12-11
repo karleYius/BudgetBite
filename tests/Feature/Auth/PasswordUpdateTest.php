@@ -48,4 +48,20 @@ class PasswordUpdateTest extends TestCase
             ->assertSessionHasErrors('current_password')
             ->assertRedirect('/profile');
     }
+
+    public function test_profile_cannot_replace_a_password_with_digits_only_or_without_a_symbol(): void
+    {
+        $user = User::factory()->create();
+        $hash = $user->password;
+
+        foreach (['23456789', 'letters123', 'letters and spaces'] as $password) {
+            $this->actingAs($user)->putJson('/password', [
+                'current_password' => 'password',
+                'password' => $password,
+                'password_confirmation' => $password,
+            ])->assertUnprocessable()->assertJsonValidationErrors('password');
+        }
+
+        $this->assertSame($hash, $user->fresh()->password);
+    }
 }

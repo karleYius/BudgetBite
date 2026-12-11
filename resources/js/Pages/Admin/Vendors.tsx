@@ -20,15 +20,23 @@ export default function Vendors({ vendors, feedback }: {
     return <ManagementPage title="Vendor accounts" feedback={feedback}>
         <form className={card} onSubmit={event => {
             event.preventDefault();
+            if (!form.data.email.trim().toLowerCase().endsWith('@gmail.com')) {
+                form.setError('email', 'Use an email address ending in @gmail.com.');
+                return;
+            }
             form.post(route('admin.vendors.store'), { onSuccess: () => form.reset(), preserveScroll: true });
         }}>
             <h2 className="flex items-center gap-2 font-semibold"><UserPlus size={20} aria-hidden="true" /> Create vendor account</h2>
             <div className="grid gap-3 sm:grid-cols-2">
                 <label>Name<input className={field} required maxLength={255} value={form.data.name} onChange={event => form.setData('name', event.target.value)} aria-invalid={!!form.errors.name} /></label>
-                <label>Email<input className={field} required type="email" maxLength={255} value={form.data.email} onChange={event => form.setData('email', event.target.value)} aria-invalid={!!form.errors.email} /></label>
+                <label>Gmail address<input className={field} required type="email" maxLength={255} value={form.data.email} onChange={event => {
+                    form.setData('email', event.target.value);
+                    form.clearErrors('email');
+                }} aria-invalid={!!form.errors.email} /></label>
             </div>
             {Object.entries(form.errors).map(([key, error]) => <p key={key} role="alert">{error}</p>)}
-            <button className={button} disabled={form.processing}>Create vendor and send setup link</button>
+            <button className={button} disabled={form.processing}>{form.processing ? 'Creating vendor…' : 'Create vendor and send setup link'}</button>
+            <span role="status" className="sr-only">{form.processing ? 'Creating vendor account.' : ''}</span>
         </form>
         {!vendors.data.length && <p>No vendor accounts yet.</p>}
         {vendors.data.map(vendor => <article key={vendor.id} className={card}>

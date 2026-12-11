@@ -5,6 +5,8 @@ namespace Tests\Feature\Admin;
 use App\Models\Stall;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Foundation\Http\Events\RequestHandled;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -19,11 +21,17 @@ class VendorAndStallManagementTest extends TestCase
     {
         Notification::fake();
         $admin = User::factory()->create(['role' => 'administrator']);
+        Event::listen(RequestHandled::class, function (RequestHandled $event): void {
+            if ($event->request->routeIs('admin.vendors.store')) {
+                Notification::assertNothingSent();
+            }
+        });
         $this->actingAs($admin)->post(route('admin.vendors.store'), [
-            'name' => 'New vendor', 'email' => ' VENDOR@example.invalid ',
-        ])->assertRedirect(route('admin.vendors.index'));
+            'name' => 'New vendor', 'email' => ' VENDOR@GMAIL.COM ',
+        ])->assertRedirect(route('admin.vendors.index'))
+            ->assertSessionHas('vendor_review_feedback', 'Vendor created. Password setup email requested. Use Resend setup link if it does not arrive.');
 
-        $vendor = User::query()->where('email', 'vendor@example.invalid')->sole();
+        $vendor = User::query()->where('email', 'vendor@gmail.com')->sole();
         $this->assertSame('vendor', $vendor->role);
         $this->assertNull($vendor->email_verified_at);
         Notification::assertSentTo($vendor, ResetPassword::class);
@@ -50,13 +58,27 @@ class VendorAndStallManagementTest extends TestCase
     public function test_vendor_creation_rejects_forged_roles_and_existing_email(): void
     {
         Notification::fake();
-        $admin = User::factory()->create(['role' => 'administrator']);
+        $admin = User::factory()->create(['role' => 'administrator', 'email' => 'admin@gmail.com']);
         $this->actingAs($admin)->postJson(route('admin.vendors.store'), [
-            'name' => 'Forged', 'email' => 'forged@example.invalid', 'role' => 'administrator',
+            'name' => 'Forged', 'email' => 'forged@gmail.com', 'role' => 'administrator',
         ])->assertUnprocessable()->assertJsonValidationErrors('role');
         $this->postJson(route('admin.vendors.store'), [
             'name' => 'Duplicate', 'email' => strtoupper($admin->email),
         ])->assertUnprocessable()->assertJsonValidationErrors('email');
+        $this->assertDatabaseCount('users', 1);
+        Notification::assertNothingSent();
+    }
+
+    public function test_vendor_creation_rejects_non_gmail_addresses_and_lookalike_domains(): void
+    {
+        Notification::fake();
+        $admin = User::factory()->create(['role' => 'administrator']);
+
+        foreach (['vendor@example.com', 'vendor@gmail.com.example.com', 'vendor@notgmail.com', '@gmail.com'] as $email) {
+            $this->actingAs($admin)->postJson(route('admin.vendors.store'), ['name' => 'Vendor', 'email' => $email])
+                ->assertUnprocessable()->assertJsonValidationErrors('email');
+        }
+
         $this->assertDatabaseCount('users', 1);
         Notification::assertNothingSent();
     }

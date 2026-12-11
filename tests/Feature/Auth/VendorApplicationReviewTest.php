@@ -116,6 +116,19 @@ class VendorApplicationReviewTest extends TestCase
         $this->postJson($this->actionUrl('reject', $application))->assertUnprocessable()->assertJsonValidationErrors('application');
     }
 
+    public function test_approval_rejects_an_existing_application_with_a_non_gmail_address(): void
+    {
+        $administrator = $this->staff();
+        $application = $this->application('candidate@example.com');
+
+        $this->actingAs($administrator)->postJson($this->actionUrl('approve', $application))
+            ->assertUnprocessable()->assertJsonValidationErrors('application');
+
+        $this->assertSame('pending', $application->refresh()->status);
+        $this->assertDatabaseCount('users', 1);
+        Notification::assertNothingSent();
+    }
+
     public function test_stale_approval_attempt_rechecks_locked_state_and_cannot_create_a_second_vendor(): void
     {
         $administrator = $this->staff();
@@ -134,7 +147,7 @@ class VendorApplicationReviewTest extends TestCase
     public function test_existing_email_conflict_preserves_the_account_and_application(): void
     {
         $administrator = $this->staff();
-        $existing = $this->staff('vendor', 'candidate@example.com');
+        $existing = $this->staff('vendor', 'candidate@gmail.com');
         $existing->forceFill(['suspended_at' => now()])->save();
         $original = $existing->refresh()->getRawOriginal();
         $application = $this->application();
@@ -175,7 +188,7 @@ class VendorApplicationReviewTest extends TestCase
         config(['mail.default' => 'failover']);
 
         $this->actingAs($administrator)->post($this->actionUrl('approve', $application))
-            ->assertSessionHas('vendor_review_feedback', 'Application approved. The setup link was not sent. Use Resend setup link to try again.');
+            ->assertSessionHas('vendor_review_feedback', 'Application approved. Password setup email requested. Use Resend setup link if it does not arrive.');
 
         $vendor = $application->refresh()->approvedVendor;
         $this->assertNotNull($vendor);
@@ -197,7 +210,7 @@ class VendorApplicationReviewTest extends TestCase
         Notification::shouldReceive('send')->once()->andThrow(new RuntimeException('Transport failed'));
 
         $this->actingAs($administrator)->post($this->actionUrl('approve', $application))
-            ->assertSessionHas('vendor_review_feedback', 'Application approved. The setup link was not sent. Use Resend setup link to try again.');
+            ->assertSessionHas('vendor_review_feedback', 'Application approved. Password setup email requested. Use Resend setup link if it does not arrive.');
 
         $vendor = $application->refresh()->approvedVendor;
         $this->assertNotNull($vendor);
@@ -271,7 +284,7 @@ class VendorApplicationReviewTest extends TestCase
         return $user;
     }
 
-    private function application(string $email = 'candidate@example.com'): VendorRegistrationRequest
+    private function application(string $email = 'candidate@gmail.com'): VendorRegistrationRequest
     {
         return VendorRegistrationRequest::create([
             'name' => 'Candidate Vendor',

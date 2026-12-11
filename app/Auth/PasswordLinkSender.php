@@ -8,9 +8,19 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Throwable;
 
+use function Illuminate\Support\defer;
+
 class PasswordLinkSender
 {
     public const UNAVAILABLE = 'unavailable';
+
+    public function deferVendorSetup(User $vendor): void
+    {
+        $email = $vendor->email;
+        $id = $vendor->id;
+
+        defer(fn () => $this->send($email, $id));
+    }
 
     public function send(string $email, ?int $approvedVendorId = null): string
     {

@@ -59,10 +59,16 @@ export default function ResetPassword({
                         value={data.password}
                         className="mt-1 block w-full"
                         autoComplete="new-password"
+                        minLength={8}
+                        required
+                        aria-describedby="password-requirements"
                         isFocused={true}
                         onChange={(e) => setData('password', e.target.value)}
                     />
 
+                    <p id="password-requirements" className="mt-2 text-sm text-gray-600">
+                        Use at least 8 characters, including a letter and a special character such as !, @, or #.
+                    </p>
                     <InputError message={errors.password} className="mt-2" />
                 </div>
 
