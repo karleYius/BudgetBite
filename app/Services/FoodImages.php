@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\FoodListing;
+use Aws\CommandInterface;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -34,7 +35,12 @@ class FoodImages
         }
 
         try {
-            $key = Storage::disk($disk)->putFileAs('food/'.$stall, $file, Str::uuid().'.'.$file->extension());
+            $options = $disk === 's3' ? [
+                'before_upload' => static function (CommandInterface $command): void {
+                    unset($command['ACL']);
+                },
+            ] : [];
+            $key = Storage::disk($disk)->putFileAs('food/'.$stall, $file, Str::uuid().'.'.$file->extension(), $options);
             if ($key !== false) {
                 return $key;
             }
