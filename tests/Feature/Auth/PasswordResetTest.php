@@ -76,7 +76,34 @@ class PasswordResetTest extends TestCase
                 ->assertSessionHasNoErrors()
                 ->assertRedirect(route('login'));
 
+            $this->postJson('/reset-password', [
+                'token' => $notification->token,
+                'email' => $user->email,
+                'password' => 'Birch!Sky',
+                'password_confirmation' => 'Birch!Sky',
+            ])->assertUnprocessable()->assertJsonValidationErrors('email');
+
             return true;
         });
+    }
+
+    public function test_expired_setup_link_cannot_change_the_password(): void
+    {
+        Notification::fake();
+        $vendor = User::factory()->create(['email_verified_at' => null]);
+        $hash = $vendor->password;
+        $this->post('/forgot-password', ['email' => $vendor->email]);
+        $notification = Notification::sent($vendor, ResetPassword::class)->sole();
+
+        $this->travel(61)->minutes();
+        $this->postJson('/reset-password', [
+            'token' => $notification->token,
+            'email' => $vendor->email,
+            'password' => 'Fern!Sky',
+            'password_confirmation' => 'Fern!Sky',
+        ])->assertUnprocessable()->assertJsonValidationErrors('email');
+
+        $this->assertSame($hash, $vendor->fresh()->password);
+        $this->assertNull($vendor->fresh()->email_verified_at);
     }
 }

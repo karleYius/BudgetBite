@@ -40,7 +40,7 @@ class AccountEligibilityTest extends TestCase
                 ->assertRedirect(route('dashboard'));
             $this->assertAuthenticatedAs($user);
             $this->get('/dashboard')->assertRedirect(route($role === 'administrator' ? 'admin.operations.index' : 'vendor.stalls.index'));
-            $this->get(route('admin.vendor-applications.index'))->assertStatus($role === 'administrator' ? 200 : 403);
+            $this->get(route('admin.operations.index'))->assertStatus($role === 'administrator' ? 200 : 403);
 
             $csrf = session()->token();
             $sessionId = session()->getId();

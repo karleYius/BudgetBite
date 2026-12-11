@@ -14,7 +14,6 @@ type Props = {
     stall: Stall | null; feedback?: string; closures?: { reason: string | null } | null; hours?: Hours[];
     categories?: Choice[]; administrators?: Choice[];
     listings?: { data: Listing[]; prev_page_url: string | null; next_page_url: string | null };
-    applications?: { id: number; requested_name: string; status: string; decision_note: string | null }[];
 };
 
 const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -26,31 +25,14 @@ function Errors({ errors }: { errors: Record<string, string> }) {
     </ul>;
 }
 
-export default function Stalls({ stall, feedback, closures, hours = [], categories = [], administrators = [], listings, applications = [] }: Props) {
+export default function Stalls({ stall, feedback, closures, hours = [], categories = [], administrators = [], listings }: Props) {
     const admin = usePage().props.auth.user.role === 'administrator';
     const closure = useForm({ reason: '' });
     const assistance = useForm({ details: '' });
-    const application = useForm({ requested_name: '', requested_location: '', details: '' });
     const [creating, setCreating] = useState(false);
 
     return <ManagementPage title={admin ? 'Manage stall' : 'My stall'} feedback={feedback}>
-        {!stall ? <>
-            <p className={card}>You have no active stall assignment.</p>
-            {applications.length > 0 && <section className={card}><h2 className="text-xl font-semibold">Stall applications</h2>
-                <ul className="space-y-2">{applications.map(item => <li key={item.id}>
-                    <strong>{item.requested_name}</strong> · {item.status}{item.decision_note && <p>{item.decision_note}</p>}
-                </li>)}</ul></section>}
-            {!applications.some(item => item.status === 'pending') && <form className={card} onSubmit={event => {
-                event.preventDefault();
-                application.post(route('vendor.stalls.applications.store'), { onSuccess: () => application.reset() });
-            }}>
-                <h2 className="text-xl font-semibold">Apply for a stall</h2>
-                <label className="block">Stall name<input className={field} value={application.data.requested_name} required maxLength={150} onChange={event => application.setData('requested_name', event.target.value)} /></label>
-                <label className="block">Location<input className={field} value={application.data.requested_location} required maxLength={255} onChange={event => application.setData('requested_location', event.target.value)} /></label>
-                <label className="block">Details<textarea className={field} value={application.data.details} maxLength={4000} onChange={event => application.setData('details', event.target.value)} /></label>
-                <Errors errors={application.errors} /><button className={button} disabled={application.processing}>Submit application</button>
-            </form>}
-        </> : <>
+        {!stall ? <p className={card}>You have no active stall assignment. Please contact an administrator in person.</p> : <>
             <section className={card}>
                 <h2 className="text-xl font-semibold">{stall.name}</h2><p>{stall.location}</p>
                 {closures && <p role="status">Temporarily closed{closures.reason && ` · ${closures.reason}`}</p>}

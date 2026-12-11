@@ -28,11 +28,11 @@ Laravel's existing `s3` disk can use the Supabase Storage S3 endpoint through Fl
 
 ## Staff authentication and provisioning
 
-Students browse as guests. Administrators create vendors at `/admin/vendors` and manage stalls and assignments at `/admin/stalls`. Vendors view their assigned stall at `/vendor/stalls`. Historical applications remain available to administrators at `/admin/vendor-applications`. See [Authentication and account operations](AUTHENTICATION.md) for provisioning, suspension, reactivation and deployment verification.
+Students browse as guests. Prospective vendors contact an administrator in person. Administrators create vendors at `/admin/vendors` and manage stalls and assignments at `/admin/stalls`. Vendors view their assigned stall at `/vendor/stalls`. See [Authentication and account operations](AUTHENTICATION.md) for provisioning, suspension, reactivation and deployment verification.
 
 After the approved database schema and mail settings are in place, an authorized operator provisions the first administrator with `php artisan budgetbite:provision-administrator operator@example.invalid --name="Campus Operator"`. Use the approved mailbox in place of the example address. Account provisioning is a separate operator action.
 
-Approvals are committed before Laravel sends a password setup email. The link opens the existing password reset page and expires after 60 minutes with the current password broker configuration. Setting the password consumes the token and verifies the approved vendor's email. If delivery is unavailable, the application remains approved and an administrator can retry from the Approved tab. The broker imposes a 60-second cooldown between token issuances for the same account.
+Vendor accounts are committed before Laravel attempts password setup email delivery. The link opens the password reset page and expires after 60 minutes. Setting the password consumes the token and verifies the vendor's email. If delivery fails, an administrator can resend the link from **Vendor accounts**. The broker imposes a 60-second cooldown between token issuances for the same account.
 
 Set `APP_URL` to the trusted public HTTPS URL and `SESSION_SECURE_COOKIE=true` for deployment. Configure a direct delivery mailer, for example `MAIL_MAILER=smtp` with the provider's host, port, scheme, credentials, and an authorized `MAIL_FROM_ADDRESS`. Password links are withheld from the log and composite mailers. The array mailer and notification fakes support testing without sending live email. Configure infrastructure access logs to omit reset URLs that contain tokens.
 

@@ -132,21 +132,9 @@ class StaffOperationsTest extends TestCase
         }
     }
 
-    public function test_stall_review_and_assistance_enforce_administrator_permissions(): void
+    public function test_menu_assistance_enforces_administrator_permissions(): void
     {
-        $admin = User::factory()->create(['role' => 'administrator']);
-        $vendor = User::factory()->create();
-        $this->actingAs($vendor)->post(route('vendor.stalls.applications.store'), [
-            'requested_name' => 'North Cafe', 'requested_location' => 'Campus',
-        ])->assertRedirect()->assertSessionHasNoErrors();
-        $application = DB::table('stall_registration_requests')->sole();
-        $review = route('admin.operations.review', $application->id);
-        $this->post($review, ['decision' => 'approved'])->assertForbidden();
-        $this->actingAs($admin)->post($review, ['decision' => 'approved'])->assertRedirect()->assertSessionHasNoErrors();
-        $stall = $vendor->assignedStalls()->sole();
-        $this->assertSame('North Cafe', $stall->name);
-        $this->postJson($review, ['decision' => 'approved'])->assertUnprocessable();
-        $this->assertDatabaseCount('stalls', 1);
+        [$admin, $vendor, $stall] = $this->assignedStall();
         $this->actingAs($vendor)->post(route('staff.stalls.assistance', $stall), ['details' => 'Please review our menu.'])
             ->assertRedirect()->assertSessionHasNoErrors();
         $assistance = DB::table('menu_assistance_requests')->sole();
@@ -155,7 +143,9 @@ class StaffOperationsTest extends TestCase
         $this->actingAs($admin)->patch($resolve, ['status' => 'resolved'])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertDatabaseHas('menu_assistance_requests', ['id' => $assistance->id, 'status' => 'resolved', 'handled_by_user_id' => $admin->id]);
         $this->get(route('admin.operations.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->component('Admin/Operations')->where('summary.Unresolved assistance requests', 0));
+            ->component('Admin/Operations')->missing('applications')
+            ->missing('summary.Pending stall applications')->missing('summary.Pending vendor applications')
+            ->where('summary.Unresolved assistance requests', 0));
     }
 
     public function test_temporary_copy_replaces_the_permanent_listing_only_during_the_manila_publication_day(): void

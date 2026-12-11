@@ -6,7 +6,6 @@ use App\Models\FoodCategory;
 use App\Models\FoodListing;
 use App\Models\Stall;
 use App\Models\StallClosure;
-use App\Models\StallRegistrationRequest;
 use App\Models\User;
 use App\Services\FoodImages;
 use App\Services\StaffStall;
@@ -29,8 +28,6 @@ class StaffStallController extends Controller
         return $stall ? $this->page($request, $stall) : Inertia::render('Vendor/Stalls', [
             'stall' => null,
             'feedback' => $request->session()->get('staff_feedback'),
-            'applications' => StallRegistrationRequest::query()->where('vendor_user_id', $request->user()->id)
-                ->latest()->limit(20)->get(['id', 'requested_name', 'status', 'decision_note']),
         ]);
     }
 

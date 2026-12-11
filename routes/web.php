@@ -3,7 +3,6 @@
 use App\Http\Controllers\Admin\OperationsController;
 use App\Http\Controllers\Admin\StallController;
 use App\Http\Controllers\Admin\VendorAccountController;
-use App\Http\Controllers\Admin\VendorApplicationController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StaffListingController;
 use App\Http\Controllers\StaffStallController;
@@ -22,13 +21,11 @@ Route::get('/dashboard', function (Request $request) {
 
 Route::middleware('auth')->prefix('vendor/stalls')->name('vendor.stalls.')->group(function () {
     Route::get('/', [StaffStallController::class, 'index'])->name('index');
-    Route::post('/applications', [OperationsController::class, 'apply'])->name('applications.store')->middleware('throttle:10,1');
-    Route::get('/{stall}', [StaffStallController::class, 'showAssigned'])->name('show');
+    Route::get('/{stall}', [StaffStallController::class, 'showAssigned'])->whereNumber('stall')->name('show');
 });
 
 Route::middleware(['auth', RequireAdministrator::class])->prefix('admin/operations')->name('admin.operations.')->group(function () {
     Route::get('/', [OperationsController::class, 'index'])->name('index');
-    Route::post('/stall-applications/{application}', [OperationsController::class, 'review'])->name('review');
     Route::patch('/assistance/{assistance}', [OperationsController::class, 'assistance'])->name('assistance');
 });
 
@@ -49,18 +46,6 @@ Route::middleware('auth')->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
-
-Route::middleware(['auth', RequireAdministrator::class])
-    ->prefix('admin/vendor-applications')
-    ->name('admin.vendor-applications.')
-    ->group(function () {
-        Route::get('/', [VendorApplicationController::class, 'index'])->name('index');
-        Route::post('/{application}/approve', [VendorApplicationController::class, 'approve'])->name('approve');
-        Route::post('/{application}/reject', [VendorApplicationController::class, 'reject'])->name('reject');
-        Route::post('/{application}/resend', [VendorApplicationController::class, 'resend'])
-            ->middleware('throttle:10,1,vendor-setup:')
-            ->name('resend');
-    });
 
 require __DIR__.'/auth.php';
 

@@ -17,7 +17,7 @@ export default function UpdateProfileInformation({
 }) {
     const user = usePage().props.auth.user;
 
-    const { data, setData, patch, errors, processing, recentlySuccessful } =
+    const { data, setData, setError, clearErrors, patch, errors, processing, recentlySuccessful } =
         useForm({
             name: user.name,
             email: user.email,
@@ -25,6 +25,12 @@ export default function UpdateProfileInformation({
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
+
+        const email = data.email.trim().toLowerCase();
+        if (email !== user.email && !/\.[a-z]{2,63}$/.test(email)) {
+            setError('email', 'Enter a complete email address, including the full domain (for example, gmail.com).');
+            return;
+        }
 
         patch(route('profile.update'));
     };
@@ -66,12 +72,17 @@ export default function UpdateProfileInformation({
                         type="email"
                         className="mt-1 block w-full"
                         value={data.email}
-                        onChange={(e) => setData('email', e.target.value)}
+                        onChange={(e) => {
+                            setData('email', e.target.value);
+                            clearErrors('email');
+                        }}
+                        aria-invalid={!!errors.email}
+                        aria-describedby={errors.email ? 'profile-email-error' : undefined}
                         required
                         autoComplete="username"
                     />
 
-                    <InputError className="mt-2" message={errors.email} />
+                    <InputError id="profile-email-error" className="mt-2" message={errors.email} />
                 </div>
 
                 {mustVerifyEmail && user.email_verified_at === null && (

@@ -29,7 +29,7 @@ class ProfileTest extends TestCase
             ->actingAs($user)
             ->patch('/profile', [
                 'name' => 'Test User',
-                'email' => 'test@example.com',
+                'email' => ' TEST@example.com ',
             ]);
 
         $response
@@ -43,9 +43,22 @@ class ProfileTest extends TestCase
         $this->assertNull($user->email_verified_at);
     }
 
+    public function test_incomplete_email_is_rejected_without_saving_the_profile(): void
+    {
+        $user = User::factory()->create(['role' => 'administrator']);
+
+        foreach (['administrator@gmail.c', 'administrator@gmail'] as $email) {
+            $this->actingAs($user)->patchJson('/profile', ['name' => 'Changed', 'email' => $email])
+                ->assertUnprocessable()->assertJsonValidationErrors('email');
+        }
+
+        $this->assertSame($user->name, $user->fresh()->name);
+        $this->assertSame($user->email, $user->fresh()->email);
+    }
+
     public function test_email_verification_status_is_unchanged_when_the_email_address_is_unchanged(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['email' => 'legacy@gmail.c']);
 
         $response = $this
             ->actingAs($user)

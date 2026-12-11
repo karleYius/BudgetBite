@@ -1,12 +1,10 @@
 # Authentication and account operations
 
-## Vendor applications and review
+## In-person vendor onboarding
 
-Students can browse without an account. Administrators create vendor accounts from **Vendor accounts** at `/admin/vendors`, using the vendor's name and email. The password setup link is sent after the account is committed. Public vendor applications are closed. The existing review route remains available to administrators for historical applications.
+Students can browse without an account. Prospective vendors contact an administrator in person. The administrator creates the account from **Vendor accounts** at `/admin/vendors` using the vendor's name and Gmail address, then creates or assigns the stall at `/admin/stalls`. Only administrators can perform these actions. The setup email is requested after account creation, and administrators can resend it from **Vendor accounts**. Historical application records remain in the database.
 
-An eligible administrator signs in at `/login` and opens **Vendor applications** at `/admin/vendor-applications`. Approval rechecks the request under a database row lock, creates one vendor account and records the reviewing administrator and time. An email conflict requires manual review. Rejection keeps the request and decision record. The administrator can resend setup mail from the Approved tab when the vendor has yet to complete setup and the mailbox still matches the application.
-
-Password setup and recovery use Laravel's password broker. The current configuration allows 60 minutes to redeem a link and has a 60-second issuance cooldown. The token is stored as a hash and is consumed after a successful password update. Use the setup link to choose a password, then sign in. Completing setup confirms the approved vendor's application mailbox. There is no additional email-verification gate on staff sign-in.
+Password setup and recovery use Laravel's password broker. Links expire after 60 minutes and have a 60-second issuance cooldown. Laravel stores the token as a hash and consumes it after a successful password update. Completing setup confirms the vendor's mailbox.
 
 ## Provision the first administrator
 
@@ -34,4 +32,4 @@ Use the `StallPolicy` when adding stall features. Eligible vendors can manage an
 
 Use a trusted public HTTPS `APP_URL`, secure session cookies, a strong app key, production debug settings, and a direct mail transport with an authorized sender. See [Project setup](PROJECT_SETUP.md) for configuration names. Ensure proxies and access logs redact or omit reset URLs. Use a trusted mail transport that does not capture message contents in application logs.
 
-Run the full PHPUnit suite locally with `pdo_sqlite` enabled. The tests use in-memory fixtures and faked notifications. For production readiness, verify the original PostgreSQL migrations on an isolated deployment-equivalent database after migration approval. With two independent PostgreSQL connections, test competing approve/approve and approve/reject requests, user email insertion racing approval, duplicate pending inserts through the partial index, parallel first-administrator commands with different addresses, and parallel token redemption or resend. Check final row counts, audit fields, and notification counts. Exercise mail delivery and password setup against a controlled staging mailbox.
+Run the full PHPUnit suite locally with `pdo_sqlite` enabled. The tests use in-memory fixtures and faked notifications. Verify concurrent duplicate vendor creation, competing assignments, parallel first-administrator commands, and parallel token redemption or resend on an isolated PostgreSQL database. Exercise mail delivery and password setup against a controlled staging mailbox.
