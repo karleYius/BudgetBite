@@ -31,6 +31,8 @@ class StudentDemoImport
 
     public const CLOSES_AT = '17:00:00';
 
+    public const DEFAULT_DAYS = [1, 2, 3, 4, 5, 6];
+
     public function catalog(): array
     {
         $source = json_decode(file_get_contents(database_path('data/student-demo.json')), true, flags: JSON_THROW_ON_ERROR);
@@ -182,18 +184,19 @@ class StudentDemoImport
 
     private function hours(Stall $stall): void
     {
-        foreach (range(1, 5) as $day) {
-            $matches = $stall->operatingHours()->where('iso_day_of_week', $day)->get();
-            $hours = $matches->first();
-            if ($matches->count() > 1 || ($hours && ($hours->opens_at !== self::OPENS_AT || $hours->closes_at !== self::CLOSES_AT))) {
-                throw new DomainException('Existing operating hours conflict with '.$stall->name.'.');
+        $hours = $stall->operatingHours()->get()->groupBy('iso_day_of_week');
+        foreach (self::DEFAULT_DAYS as $day) {
+            if ($hours->has($day)) {
+                continue;
             }
 
-            if ($hours === null) {
-                $stall->operatingHours()->create([
+            $windows = $day === 6 && $hours->has(5)
+                ? $hours->get(5)->map(fn ($window) => $window->only(['opens_at', 'closes_at']))->all()
+                : [['opens_at' => self::OPENS_AT, 'closes_at' => self::CLOSES_AT]];
+
+            foreach ($windows as $window) {
+                $stall->operatingHours()->create($window + [
                     'iso_day_of_week' => $day,
-                    'opens_at' => self::OPENS_AT,
-                    'closes_at' => self::CLOSES_AT,
                 ]);
             }
         }

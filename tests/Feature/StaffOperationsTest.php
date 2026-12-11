@@ -111,6 +111,7 @@ class StaffOperationsTest extends TestCase
             ['iso_day_of_week' => 1, 'opens_at' => '08:15:00', 'closes_at' => '11:45:00'],
             ['iso_day_of_week' => 1, 'opens_at' => '13:30:00', 'closes_at' => '16:20:00'],
             ['iso_day_of_week' => 3, 'opens_at' => '09:10:00', 'closes_at' => '15:00:00'],
+            ['iso_day_of_week' => 6, 'opens_at' => '09:00:00', 'closes_at' => '13:00:00'],
         ]);
 
         $scenarios = [
@@ -119,6 +120,10 @@ class StaffOperationsTest extends TestCase
             ['2026-12-14 11:45:00', 'between_hours', true, '2026-12-14T13:30:00+08:00'],
             ['2026-12-14 16:20:00', 'after_closing', true, '2026-12-16T09:10:00+08:00'],
             ['2026-12-15 12:00:00', 'no_hours_today', false, '2026-12-16T09:10:00+08:00'],
+            ['2026-12-19 08:59:59', 'before_opening', true, '2026-12-19T09:00:00+08:00'],
+            ['2026-12-19 09:00:00', 'open', true, null],
+            ['2026-12-19 13:00:00', 'after_closing', true, '2026-12-21T08:15:00+08:00'],
+            ['2026-12-20 10:00:00', 'no_hours_today', false, '2026-12-21T08:15:00+08:00'],
         ];
         foreach ($scenarios as [$time, $status, $operatingToday, $nextOpening]) {
             $this->travelTo(Carbon::parse($time, 'Asia/Manila')->utc());
@@ -127,7 +132,7 @@ class StaffOperationsTest extends TestCase
                     ->where('stalls.0.operatingToday', $operatingToday)
                     ->where('stalls.0.canRecommend', $status === 'open')
                     ->where('stalls.0.nextOpening', $nextOpening)
-                    ->has('stalls.0.hours', 3)
+                    ->has('stalls.0.hours', 4)
                     ->where('stalls.0.hours.2.opensAt', '09:10:00')));
         }
     }

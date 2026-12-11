@@ -6,6 +6,7 @@ use App\Models\FoodCategory;
 use App\Models\FoodListing;
 use App\Models\Stall;
 use App\Models\User;
+use App\Services\StudentDemoImport;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -42,6 +43,14 @@ class StudentDemoSeeder extends Seeder
                 $stall = Stall::withTrashed()->firstOrCreate(['name' => $entry['name'], 'location' => 'Fictional demonstration']);
                 if ($stall->trashed()) {
                     continue;
+                }
+
+                if ($stall->wasRecentlyCreated) {
+                    $stall->operatingHours()->createMany(array_map(static fn (int $day): array => [
+                        'iso_day_of_week' => $day,
+                        'opens_at' => StudentDemoImport::OPENS_AT,
+                        'closes_at' => StudentDemoImport::CLOSES_AT,
+                    ], StudentDemoImport::DEFAULT_DAYS));
                 }
 
                 foreach ($entry['items'] as $item) {

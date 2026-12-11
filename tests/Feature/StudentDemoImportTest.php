@@ -53,12 +53,15 @@ class StudentDemoImportTest extends TestCase
             $this->assertSame($stall->id, $vendor->assignedStalls()->sole()->id);
             $this->assertSame($vendor->id, $stall->currentVendorAssignment()->sole()->vendor_user_id);
             $hours = $stall->operatingHours()->orderBy('iso_day_of_week')->get();
-            $this->assertSame([1, 2, 3, 4, 5], $hours->pluck('iso_day_of_week')->all());
+            $this->assertSame([1, 2, 3, 4, 5, 6], $hours->pluck('iso_day_of_week')->all());
             $this->assertSame(['07:00:00'], $hours->pluck('opens_at')->unique()->values()->all());
             $this->assertSame(['17:00:00'], $hours->pluck('closes_at')->unique()->values()->all());
         }
 
-        DB::table('stall_operating_hours')->where('id', 1)->delete();
+        $stall = Stall::where('name', $catalog[0]['name'])->sole();
+        $stall->operatingHours()->where('iso_day_of_week', 6)->delete();
+        $friday = $stall->operatingHours()->where('iso_day_of_week', 5)->sole();
+        $friday->update(['opens_at' => '08:30:00', 'closes_at' => '14:00:00']);
         $this->assertDatabaseCount('food_listing_meal_times', 0);
         DB::table('food_listing_meal_times')->insert(['food_listing_id' => 1, 'meal_time' => 'lunch']);
         $this->assertSame([], $import->run(DB::connection(), $catalog));
@@ -70,7 +73,13 @@ class StudentDemoImportTest extends TestCase
         $this->assertDatabaseCount('food_listing_meal_times', 1);
         $this->assertDatabaseHas('food_listing_meal_times', ['food_listing_id' => 1, 'meal_time' => 'lunch']);
         $this->assertDatabaseCount('stall_vendor_assignments', 5);
-        $this->assertDatabaseCount('stall_operating_hours', 25);
+        $this->assertDatabaseCount('stall_operating_hours', 30);
+        $this->assertSame($friday->getAttributes(), $friday->fresh()->getAttributes());
+        $this->assertDatabaseHas('stall_operating_hours', [
+            'stall_id' => $stall->id, 'iso_day_of_week' => 6, 'opens_at' => '08:30:00', 'closes_at' => '14:00:00',
+        ]);
+        $this->assertSame([], $import->run(DB::connection(), $catalog));
+        $this->assertDatabaseCount('stall_operating_hours', 30);
         $this->assertSame($realUser->getRawOriginal(), $realUser->fresh()->getRawOriginal());
         $this->assertSame('Campus', $realStall->fresh()->location);
         $this->assertSame($admin->password, $admin->fresh()->password);

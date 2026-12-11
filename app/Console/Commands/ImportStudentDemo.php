@@ -58,8 +58,10 @@ class ImportStudentDemo extends Command
         $this->line('The following records are candidates for creation. Existing records will be checked during the import.');
         $this->line('Categories: '.implode(', ', StudentDemoImport::CATEGORIES));
         $this->line('Administrator: '.StudentDemoImport::ADMIN_EMAIL);
-        $this->line('Hours for each stall: Monday through Friday, '.substr(StudentDemoImport::OPENS_AT, 0, 5)
-            .' to '.substr(StudentDemoImport::CLOSES_AT, 0, 5).' Asia/Manila (25 records).');
+        $freshHours = count($catalog) * count(StudentDemoImport::DEFAULT_DAYS);
+        $this->line('New stall hours: Monday through Saturday, '.substr(StudentDemoImport::OPENS_AT, 0, 5)
+            .' to '.substr(StudentDemoImport::CLOSES_AT, 0, 5)." Asia/Manila ({$freshHours} records for a fresh import).");
+        $this->line('Sunday has no default hours. Existing hours are preserved, and a missing Saturday follows Friday.');
         foreach ($catalog as $stall) {
             $this->newLine();
             $this->info($stall['name']);
