@@ -1,4 +1,5 @@
 import ManagementPage, { button, card, field, Pagination } from '@/Components/ManagementPage';
+import BackLink from '@/Components/BackLink';
 import { useForm, usePage } from '@inertiajs/react';
 import { FormEvent, useState } from 'react';
 
@@ -32,6 +33,10 @@ export default function Stalls({ stall, feedback, closures, hours = [], categori
     const [creating, setCreating] = useState(false);
 
     return <ManagementPage title={admin ? 'Manage stall' : 'My stall'} feedback={feedback}>
+        {admin && <BackLink href={route('admin.stalls.index')}>Back to stalls</BackLink>}
+        {!admin && route().current('vendor.stalls.show') && (
+            <BackLink href={route('vendor.stalls.index')}>Back to my stall</BackLink>
+        )}
         {!stall ? <p className={card}>You have no active stall assignment. Please contact an administrator in person.</p> : <>
             <section className={card}>
                 <h2 className="text-xl font-semibold">{stall.name}</h2><p>{stall.location}</p>

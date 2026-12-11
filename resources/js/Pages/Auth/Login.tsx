@@ -1,11 +1,11 @@
 import Checkbox from '@/Components/Checkbox';
+import BackLink from '@/Components/BackLink';
 import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
 import GuestLayout from '@/Layouts/GuestLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
 import { FormEventHandler } from 'react';
 
 export default function Login({
@@ -32,13 +32,9 @@ export default function Login({
     return (
         <GuestLayout>
             <Head title="Staff sign in" />
-            <Link
-                href={route('student.home')}
-                className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-lg border border-[#722F37]/30 bg-white px-3 text-sm font-semibold text-[#722F37] hover:bg-[#EFDFBB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#722F37]"
-            >
-                <ArrowLeft size={16} aria-hidden="true" />
-                Back to student menu
-            </Link>
+            <div className="mb-4">
+                <BackLink href={route('student.home')}>Back to student menu</BackLink>
+            </div>
             <h1 className="mb-6 font-serif text-3xl font-semibold text-[#722F37]">Staff sign in</h1>
 
             {status && (

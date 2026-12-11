@@ -2,6 +2,7 @@ import InputError from '@/Components/InputError';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
 import GuestLayout from '@/Layouts/GuestLayout';
+import BackLink from '@/Components/BackLink';
 import { Head, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
 
@@ -18,6 +19,9 @@ export default function ForgotPassword({ status }: { status?: string }) {
 
     return (
         <GuestLayout>
+            <div className="mb-4">
+                <BackLink href={route('login')}>Back to sign in</BackLink>
+            </div>
             <Head title="Forgot Password" />
 
             <div className="mb-4 text-sm text-gray-600">

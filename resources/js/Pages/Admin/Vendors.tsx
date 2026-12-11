@@ -1,4 +1,5 @@
 import ManagementPage, { button, card, field, Pagination } from '@/Components/ManagementPage';
+import BackLink from '@/Components/BackLink';
 import { router, useForm } from '@inertiajs/react';
 import { UserPlus } from 'lucide-react';
 import { useState } from 'react';
@@ -18,6 +19,7 @@ export default function Vendors({ vendors, feedback }: {
     }
 
     return <ManagementPage title="Vendor accounts" feedback={feedback}>
+        <BackLink href={route('admin.operations.index')}>Back to operations</BackLink>
         <form className={card} onSubmit={event => {
             event.preventDefault();
             if (!form.data.email.trim().toLowerCase().endsWith('@gmail.com')) {

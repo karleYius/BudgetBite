@@ -1,4 +1,5 @@
 import ManagementPage, { button, card, field, Pagination } from '@/Components/ManagementPage';
+import BackLink from '@/Components/BackLink';
 import { Link, useForm } from '@inertiajs/react';
 import { Store } from 'lucide-react';
 
@@ -62,6 +63,7 @@ export default function Stalls({ stalls, vendors, feedback }: {
     feedback: string | null;
 }) {
     return <ManagementPage title="Stall management" feedback={feedback}>
+        <BackLink href={route('admin.operations.index')}>Back to operations</BackLink>
         <div className={card}><StallForm /></div>
         {!stalls.data.length && <p>No stalls yet.</p>}
         {stalls.data.map(stall => <article key={stall.id} className={card}>

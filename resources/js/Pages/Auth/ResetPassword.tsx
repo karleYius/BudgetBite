@@ -3,6 +3,7 @@ import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
 import GuestLayout from '@/Layouts/GuestLayout';
+import BackLink from '@/Components/BackLink';
 import { Head, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
 
@@ -30,6 +31,9 @@ export default function ResetPassword({
 
     return (
         <GuestLayout>
+            <div className="mb-4">
+                <BackLink href={route('login')}>Back to sign in</BackLink>
+            </div>
             <Head title="Reset Password" />
 
             <form onSubmit={submit}>
