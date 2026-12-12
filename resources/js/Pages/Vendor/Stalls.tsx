@@ -43,7 +43,7 @@ export default function Stalls({ stall, canDeleteStall, feedback, closures, hour
             <section className={card}>
                 <h2 className="text-xl font-semibold">{stall.name}</h2><p>{stall.location}</p>
                 {!admin && <p className="text-sm">
-                    You manage your stall’s listings and availability. Administrators can help update listings, availability, and operating hours.
+                    You manage your stall’s listings, availability, and operating hours. Administrators can help with these updates.
                     An administrator needs your approval to change a food price.
                 </p>}
                 {admin && canDeleteStall && <DeleteStallButton stall={stall} />}
@@ -64,7 +64,7 @@ export default function Stalls({ stall, canDeleteStall, feedback, closures, hour
                 {hours.length === 0 ? <p>No regular hours set.</p> : <ul>
                     {hours.map((window, index) => <li key={index}>{days[window.iso_day_of_week - 1]} · {window.opens_at.slice(0, 5)}–{window.closes_at.slice(0, 5)}</li>)}
                 </ul>}
-                {admin && <HoursForm stall={stall} hours={hours} />}
+                {(admin || stall.is_active) && <HoursForm key={stall.id} stall={stall} hours={hours} />}
             </section>
             <section className="space-y-4" aria-label="Food listings">
                 <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-serif text-2xl text-[#722F37]">Food listings</h2>
@@ -100,9 +100,9 @@ function HoursForm({ stall, hours }: { stall: Stall; hours: Hours[] }) {
     return <details><summary className="cursor-pointer underline">Edit weekly hours</summary>
         <form className="mt-3 space-y-3" onSubmit={event => {
             event.preventDefault();
-            form.put(route('admin.stalls.hours', stall.id), { preserveScroll: true });
+            form.put(route('staff.stalls.hours', stall.id), { preserveScroll: true });
         }}>
-            <p className="text-sm">Use 24-hour time. A day without a window is closed. Use 24:00 for midnight.</p>
+            <p className="text-sm">To close on a day every week, remove all its hours and save. Use 24-hour time in Manila, with 24:00 for midnight.</p>
             {form.data.hours.map((window, index) => <div className="grid gap-2 sm:grid-cols-4" key={index}>
                 <label>Day<select className={field} value={window.iso_day_of_week} onChange={event => update(index, { iso_day_of_week: Number(event.target.value) })}>
                     {days.map((day, i) => <option key={day} value={i + 1}>{day}</option>)}</select></label>

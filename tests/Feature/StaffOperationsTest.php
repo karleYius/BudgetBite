@@ -17,6 +17,36 @@ class StaffOperationsTest extends TestCase
 {
     use UsesAuthenticationDatabase;
 
+    public function test_vendors_can_change_only_their_assigned_stalls_weekly_hours(): void
+    {
+        [, $vendor, $stall] = $this->assignedStall();
+        $outsider = User::factory()->create(['role' => 'vendor']);
+        $stall->operatingHours()->createMany([
+            ['iso_day_of_week' => 2, 'opens_at' => '07:00:00', 'closes_at' => '17:00:00'],
+            ['iso_day_of_week' => 4, 'opens_at' => '07:00:00', 'closes_at' => '17:00:00'],
+        ]);
+        $url = route('staff.stalls.hours', $stall);
+        $hours = [['iso_day_of_week' => 3, 'opens_at' => '09:00', 'closes_at' => '13:00']];
+
+        $this->app['auth']->forgetGuards();
+        $this->putJson($url, ['hours' => $hours])->assertUnauthorized();
+        $this->actingAs($outsider)->putJson($url, ['hours' => $hours])->assertForbidden();
+        $this->assertSame([2, 4], $stall->operatingHours()->orderBy('iso_day_of_week')->pluck('iso_day_of_week')->all());
+
+        $this->actingAs($vendor)->put($url, ['hours' => $hours])->assertSessionHasNoErrors();
+        $this->assertSame([3], $stall->operatingHours()->pluck('iso_day_of_week')->all());
+
+        foreach (['15' => 'no_hours_today', '16' => 'open', '17' => 'no_hours_today'] as $day => $status) {
+            $this->travelTo(Carbon::parse("2026-12-{$day} 10:00:00", 'Asia/Manila'));
+            $this->get('/')->assertInertia(fn (Assert $page) => $page->reloadOnly('stalls',
+                fn (Assert $page) => $page->where('stalls.0.status', $status)
+                    ->where('stalls.0.canRecommend', $status === 'open')));
+        }
+
+        $this->put($url, ['hours' => []])->assertSessionHasNoErrors();
+        $this->assertFalse($stall->operatingHours()->exists());
+    }
+
     public function test_stall_audit_is_optional_and_only_administrators_can_review_changes(): void
     {
         [$admin, $vendor, $stall] = $this->assignedStall();

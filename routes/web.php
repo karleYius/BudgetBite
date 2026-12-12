@@ -31,6 +31,7 @@ Route::middleware(['auth', RequireAdministrator::class])->prefix('admin/operatio
 });
 
 Route::middleware('auth')->prefix('staff/stalls/{stall}')->name('staff.stalls.')->group(function () {
+    Route::put('/hours', [StaffStallController::class, 'hours'])->name('hours');
     Route::post('/close', [StaffStallController::class, 'close'])->name('close');
     Route::post('/reopen', [StaffStallController::class, 'reopen'])->name('reopen');
     Route::post('/assistance', [StaffStallController::class, 'assistance'])->name('assistance');

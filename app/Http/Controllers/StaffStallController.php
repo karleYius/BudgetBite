@@ -41,7 +41,8 @@ class StaffStallController extends Controller
 
     public function hours(Request $request, Stall $stall): RedirectResponse
     {
-        abort_unless($request->user()->isEligibleAdministrator(), 403);
+        Gate::authorize('update', $stall);
+        abort_if($request->user()->role === 'vendor' && ! $stall->is_active, 403);
         $data = $request->validate([
             'hours' => ['present', 'array', 'max:56'],
             'hours.*.iso_day_of_week' => ['required', 'integer', 'between:1,7'],
@@ -58,14 +59,13 @@ class StaffStallController extends Controller
                 $previousClose = $window['closes_at'];
             }
         }
-        $this->staff->write($request->user(), $stall, function (User $admin, Stall $stall) use ($data) {
-            abort_unless($admin->isEligibleAdministrator(), 403);
-            $audit = StallAudit::enabledFor($admin);
+        $this->staff->write($request->user(), $stall, function (User $actor, Stall $stall) use ($data) {
+            $audit = StallAudit::enabledFor($actor);
             $before = $audit ? StallAudit::hours($stall) : null;
             $stall->operatingHours()->delete();
             $stall->operatingHours()->createMany($data['hours']);
             if ($audit) {
-                StallAudit::record($admin, $stall, 'stall_schedule', $stall->id, 'Operating hours updated', $before, StallAudit::hours($stall));
+                StallAudit::record($actor, $stall, 'stall_schedule', $stall->id, 'Operating hours updated', $before, StallAudit::hours($stall));
             }
         });
 
