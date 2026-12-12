@@ -107,6 +107,46 @@
         "price": 4500,
         "available": true,
         "description": "Tuna mayonnaise on two slices of toasted white bread."
+      },
+      {
+        "id": 74,
+        "name": "Lemon iced tea (250 mL)",
+        "category": "drinks",
+        "price": 2400,
+        "available": true,
+        "description": "One 250 mL cup of chilled lemon black tea."
+      },
+      {
+        "id": 75,
+        "name": "Hotdog rice meal",
+        "category": "meals",
+        "price": 4900,
+        "available": true,
+        "description": "One grilled hotdog, one fried egg, and one cup of steamed rice."
+      },
+      {
+        "id": 76,
+        "name": "Cheese sticks (4 pieces)",
+        "category": "snacks",
+        "price": 3000,
+        "available": true,
+        "description": "Four fried lumpia wrappers filled with cheese."
+      },
+      {
+        "id": 77,
+        "name": "Bottled orange juice (250 mL)",
+        "category": "drinks",
+        "price": 3200,
+        "available": true,
+        "description": "One sealed 250 mL bottle of orange juice."
+      },
+      {
+        "id": 78,
+        "name": "Chicken afritada rice meal",
+        "category": "meals",
+        "price": 7400,
+        "available": true,
+        "description": "Chicken and potatoes in tomato sauce with one cup of steamed rice."
       }
     ]
   },
@@ -218,6 +258,46 @@
         "price": 4400,
         "available": true,
         "description": "Two fried eggs with one cup of garlic rice."
+      },
+      {
+        "id": 79,
+        "name": "Lemon iced tea (250 mL)",
+        "category": "drinks",
+        "price": 2100,
+        "available": true,
+        "description": "One 250 mL cup of chilled lemon black tea."
+      },
+      {
+        "id": 80,
+        "name": "Hotdog rice meal",
+        "category": "meals",
+        "price": 5100,
+        "available": true,
+        "description": "One grilled hotdog, one fried egg, and one cup of steamed rice."
+      },
+      {
+        "id": 81,
+        "name": "Cheese sticks (4 pieces)",
+        "category": "snacks",
+        "price": 3300,
+        "available": true,
+        "description": "Four fried lumpia wrappers filled with cheese."
+      },
+      {
+        "id": 82,
+        "name": "Banana cue (2 pieces)",
+        "category": "snacks",
+        "price": 2800,
+        "available": true,
+        "description": "One skewer with two saba bananas coated in caramelized sugar."
+      },
+      {
+        "id": 83,
+        "name": "Egg salad sandwich",
+        "category": "snacks",
+        "price": 3700,
+        "available": true,
+        "description": "Chopped egg and mayonnaise on two slices of white bread."
       }
     ]
   },
@@ -329,6 +409,46 @@
         "price": 3000,
         "available": true,
         "description": "One slice of caramel custard with caramel syrup."
+      },
+      {
+        "id": 84,
+        "name": "Lemon iced tea (250 mL)",
+        "category": "drinks",
+        "price": 2500,
+        "available": true,
+        "description": "One 250 mL cup of chilled lemon black tea."
+      },
+      {
+        "id": 85,
+        "name": "Hotdog rice meal",
+        "category": "meals",
+        "price": 5500,
+        "available": true,
+        "description": "One grilled hotdog, one fried egg, and one cup of steamed rice."
+      },
+      {
+        "id": 86,
+        "name": "Banana cue (2 pieces)",
+        "category": "snacks",
+        "price": 2500,
+        "available": true,
+        "description": "One skewer with two saba bananas coated in caramelized sugar."
+      },
+      {
+        "id": 87,
+        "name": "Bottled orange juice (250 mL)",
+        "category": "drinks",
+        "price": 2900,
+        "available": true,
+        "description": "One sealed 250 mL bottle of orange juice."
+      },
+      {
+        "id": 88,
+        "name": "Ginataang kalabasa",
+        "category": "meals",
+        "price": 4200,
+        "available": true,
+        "description": "Squash and string beans simmered in coconut milk."
       }
     ]
   },
@@ -440,6 +560,46 @@
         "price": 3300,
         "available": true,
         "description": "One chilled 330 mL can of regular cola."
+      },
+      {
+        "id": 89,
+        "name": "Lemon iced tea (250 mL)",
+        "category": "drinks",
+        "price": 2200,
+        "available": true,
+        "description": "One 250 mL cup of chilled lemon black tea."
+      },
+      {
+        "id": 90,
+        "name": "Cheese sticks (4 pieces)",
+        "category": "snacks",
+        "price": 2900,
+        "available": true,
+        "description": "Four fried lumpia wrappers filled with cheese."
+      },
+      {
+        "id": 91,
+        "name": "Banana cue (2 pieces)",
+        "category": "snacks",
+        "price": 2700,
+        "available": true,
+        "description": "One skewer with two saba bananas coated in caramelized sugar."
+      },
+      {
+        "id": 92,
+        "name": "Egg salad sandwich",
+        "category": "snacks",
+        "price": 3500,
+        "available": true,
+        "description": "Chopped egg and mayonnaise on two slices of white bread."
+      },
+      {
+        "id": 93,
+        "name": "Buko pandan cup",
+        "category": "snacks",
+        "price": 3400,
+        "available": true,
+        "description": "A chilled cup of young coconut, pandan jelly, and sweet cream."
       }
     ]
   },
@@ -551,6 +711,46 @@
         "price": 3700,
         "available": true,
         "description": "One 100 g serving of salted potato fries."
+      },
+      {
+        "id": 94,
+        "name": "Hotdog rice meal",
+        "category": "meals",
+        "price": 5300,
+        "available": true,
+        "description": "One grilled hotdog, one fried egg, and one cup of steamed rice."
+      },
+      {
+        "id": 95,
+        "name": "Cheese sticks (4 pieces)",
+        "category": "snacks",
+        "price": 3100,
+        "available": true,
+        "description": "Four fried lumpia wrappers filled with cheese."
+      },
+      {
+        "id": 96,
+        "name": "Bottled orange juice (250 mL)",
+        "category": "drinks",
+        "price": 3400,
+        "available": true,
+        "description": "One sealed 250 mL bottle of orange juice."
+      },
+      {
+        "id": 97,
+        "name": "Egg salad sandwich",
+        "category": "snacks",
+        "price": 3900,
+        "available": true,
+        "description": "Chopped egg and mayonnaise on two slices of white bread."
+      },
+      {
+        "id": 98,
+        "name": "Grilled liempo rice meal",
+        "category": "meals",
+        "price": 8900,
+        "available": true,
+        "description": "Grilled pork belly with one cup of rice and spiced vinegar."
       }
     ]
   }

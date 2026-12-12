@@ -7,16 +7,18 @@ const catalog = JSON.parse(readFileSync(new URL('../../database/data/student-dem
 const filters = { search: '', stallId: '', category: null, availableOnly: false, sort: 'price' };
 const items = groups => groups.flatMap(group => group.items);
 
-test('the five demo menus contain distinct products and eight new comparable groups', () => {
+test('the five demo menus contain 90 distinct listings and fourteen portion-matched groups', () => {
     assert.equal(catalog.length, 5);
-    assert.ok(catalog.every(stall => stall.items.length === 13));
-    assert.equal(new Set(catalog.flatMap(stall => stall.items.map(item => item.id))).size, 65);
+    assert.ok(catalog.every(stall => stall.items.length === 18));
+    assert.equal(new Set(catalog.flatMap(stall => stall.items.map(item => item.id))).size, 90);
+    assert.ok(catalog.flatMap(stall => stall.items).filter(item => item.id > 65)
+        .every(item => item.description && item.available && item.price > 0));
 
     const comparable = compareMenu(filterMenu(catalog, filters), 'price')
         .filter(group => group.offers.every(({ item }) => item.id > 40));
-    assert.equal(comparable.length, 8);
+    assert.equal(comparable.length, 14);
     for (const { offers } of comparable) {
-        assert.ok(offers.length >= 2);
+        assert.ok(new Set(offers.map(({ stall }) => stall.id)).size >= 2);
         assert.equal(new Set(offers.map(({ item }) => item.name)).size, 1);
         assert.equal(new Set(offers.map(({ item }) => item.description)).size, 1);
         assert.ok(new Set(offers.map(({ item }) => item.price)).size >= 2);
@@ -37,7 +39,7 @@ test('every stall has separate pages with up to nine products and no repeats', (
         assert.equal(last.hasPrevious, true);
         assert.equal(last.hasNext, false);
         assert.equal(first.items.length, 9);
-        assert.equal(last.items.length, 4);
+        assert.equal(last.items.length, 9);
         assert.deepEqual([...first.items, ...last.items], group.items);
         assert.deepEqual(menuPage(group.items, last.page - 1), first);
         assert.equal(menuPage(group.items, 99).page, last.page);

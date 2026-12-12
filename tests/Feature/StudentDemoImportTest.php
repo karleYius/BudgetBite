@@ -56,13 +56,13 @@ class StudentDemoImportTest extends TestCase
         foreach ($originalListings as $listing) {
             $this->assertSame($listing->getRawOriginal(), $listing->fresh()->getRawOriginal());
         }
-        $this->assertSame(65, $admin->createdFoodListings()->count());
+        $this->assertSame(90, $admin->createdFoodListings()->count());
         foreach ($catalog as $entry) {
             $stall = Stall::where('name', $entry['name'])->sole();
             $vendor = User::where('email', $entry['vendor_email'])->sole();
             $this->assertSame('vendor', $vendor->role);
             $this->assertSame($stall->id, $vendor->assignedStalls()->sole()->id);
-            $this->assertSame(13, $stall->foodListings()->count());
+            $this->assertSame(18, $stall->foodListings()->count());
             $this->assertSame($vendor->id, $stall->currentVendorAssignment()->sole()->vendor_user_id);
             $hours = $stall->operatingHours()->orderBy('iso_day_of_week')->get();
             $this->assertSame([1, 2, 3, 4, 5, 6], $hours->pluck('iso_day_of_week')->all());
@@ -81,7 +81,7 @@ class StudentDemoImportTest extends TestCase
         $this->assertDatabaseCount('users', 7);
         $this->assertDatabaseCount('stalls', 6);
         $this->assertDatabaseCount('food_categories', 3);
-        $this->assertDatabaseCount('food_listings', 65);
+        $this->assertDatabaseCount('food_listings', 90);
         $this->assertDatabaseCount('food_listing_meal_times', 1);
         $this->assertDatabaseHas('food_listing_meal_times', ['food_listing_id' => 1, 'meal_time' => 'lunch']);
         $this->assertDatabaseCount('stall_vendor_assignments', 5);

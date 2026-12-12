@@ -39,7 +39,7 @@ class StudentDemoImport
         $validated = Validator::make(['stalls' => $source], [
             'stalls' => ['required', 'array', 'list', 'size:5'],
             'stalls.*.name' => ['required', 'string', 'distinct', 'in:'.implode(',', array_keys(self::VENDORS))],
-            'stalls.*.items' => ['required', 'array', 'list', 'min:10', 'max:15'],
+            'stalls.*.items' => ['required', 'array', 'list', 'min:15', 'max:20'],
             'stalls.*.items.*.name' => ['required', 'string', 'max:150'],
             'stalls.*.items.*.category' => ['required', 'in:meals,snacks,drinks'],
             'stalls.*.items.*.price' => ['required', 'integer', 'min:1', 'max:9999999999'],
