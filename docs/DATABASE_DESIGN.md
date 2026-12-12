@@ -52,7 +52,7 @@ Use one or more weekly windows per weekday in the cafeteria timezone. A day with
 
 Meals, Snacks, and Drinks describe food type. The application uses category for listing classification and retains the meal-time table for legacy data. Vendors choose a category when publishing a listing. A retired category stays attached to existing listings. Reuse into a new period requires an active category.
 
-Prices use Philippine pesos and exact decimal storage. Application validation rejects excessive decimal scale and any non-finite input. An assigned vendor can change a current price. An administrator editing an existing price needs a specific, unexpired, unused grant from an eligible assigned vendor. The grant binds the listing, administrator, expected current price and exact approved amount. The authorized administrator consumes it inside the price-update transaction, locking the listing and grant and rechecking actors, assignment and expected price. Invalidate other outstanding grants when the price changes or the granting vendor loses eligibility, so stale grants cannot revive after a price or authority is restored. Menu assistance records convey no price permission. During administrator-assisted creation or republication, require the vendor to publish the priced listing through their authenticated account.
+Prices use Philippine pesos and exact decimal storage. Eligible vendors manage products and prices for their assigned stalls. Administrator product access is read-only. The legacy price authorization table is retained for historical records.
 
 ### Listing lifecycle and verification
 
@@ -63,7 +63,7 @@ Prices use Philippine pesos and exact decimal storage. Application validation re
 
 ## Relationships and retention
 
-An approved vendor request links to at most one vendor user, and an approved stall request links to at most one stall. Directly created users and stalls may have no request. Administrators can review many requests. A vendor and stall may each have multiple historical assignment records and at most one current assignment. Stalls own many hours, closures, assistance requests and listings. Each listing belongs to one category. A source listing can have many copied publications. Listings own many proposed price authorizations.
+An approved vendor request links to at most one vendor user, and an approved stall request links to at most one stall. Directly created users and stalls may have no request. Administrators can review many requests. A vendor and stall may each have multiple historical assignment records and at most one current assignment. Stalls own many hours, closures, assistance requests and listings. Each listing belongs to one category. A source listing can have many copied publications.
 
 Use restrictions on hard deletes to protect provenance. Soft-delete users, stalls and permanent listings where retirement requires removal from regular views. Use suspension or disablement for reversible actions. End assignments and retain all request outcomes, closure records and authorization records. Preserve expired temporary rows, including publications disabled before expiry. Ordinary schedule rows can be replaced or hard-deleted because the weekly schedule represents current policy. Existing meal-time rows are retained as legacy data. Keep history queries able to display soft-deleted parents. Decide any privacy-driven redaction or retention process before production.
 

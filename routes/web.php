@@ -38,8 +38,6 @@ Route::middleware('auth')->prefix('staff/stalls/{stall}')->name('staff.stalls.')
     Route::post('/listings', [StaffListingController::class, 'store'])->name('listings.store');
     Route::post('/listings/{listing}/edit', [StaffListingController::class, 'update'])->whereNumber('listing')->name('listings.update');
     Route::patch('/listings/{listing}/availability', [StaffListingController::class, 'availability'])->whereNumber('listing')->name('listings.availability');
-    Route::post('/listings/{listing}/authorize-price', [StaffListingController::class, 'authorizePrice'])->whereNumber('listing')->name('listings.authorize');
-    Route::delete('/listings/{listing}/authorize-price', [StaffListingController::class, 'revokePrice'])->whereNumber('listing')->name('listings.revoke');
     Route::delete('/listings/{listing}', [StaffListingController::class, 'archive'])->whereNumber('listing')->name('listings.archive');
 });
 

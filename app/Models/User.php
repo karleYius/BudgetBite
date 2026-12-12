@@ -124,14 +124,4 @@ class User extends Authenticatable
     {
         return $this->hasMany(FoodListing::class, 'created_by_user_id');
     }
-
-    public function grantedFoodPriceAuthorizations(): HasMany
-    {
-        return $this->hasMany(FoodPriceAuthorization::class, 'vendor_user_id');
-    }
-
-    public function receivedFoodPriceAuthorizations(): HasMany
-    {
-        return $this->hasMany(FoodPriceAuthorization::class, 'administrator_user_id');
-    }
 }

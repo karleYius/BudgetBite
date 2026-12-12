@@ -149,23 +149,18 @@ class AccountEligibilityTest extends TestCase
         $this->assertFalse(Gate::forUser($otherVendor)->allows('update', $otherStall));
     }
 
-    public function test_suspension_preserves_the_account_and_revokes_pending_setup_and_price_authorization(): void
+    public function test_suspension_preserves_the_account_and_revokes_pending_setup(): void
     {
         $administrator = User::factory()->create(['role' => 'administrator']);
         $vendor = User::factory()->create();
         DB::table('password_reset_tokens')->insert(['email' => $vendor->email, 'token' => 'fixture-hash', 'created_at' => now()]);
-        DB::table('food_price_authorizations')->insert(['vendor_user_id' => $vendor->id, 'expires_at' => now()->addHour()]);
-        DB::table('food_price_authorizations')->insert(['vendor_user_id' => $vendor->id, 'expires_at' => now()->addHour(), 'used_at' => now()]);
         $passwordHash = $vendor->password;
 
         $this->actingAs($administrator)->post(route('admin.vendors.suspend', $vendor))->assertRedirect();
         $this->assertDatabaseMissing('password_reset_tokens', ['email' => $vendor->email]);
-        $this->assertNotNull(DB::table('food_price_authorizations')->whereNull('used_at')->value('revoked_at'));
-        $this->assertNull(DB::table('food_price_authorizations')->whereNotNull('used_at')->value('revoked_at'));
         $this->assertSame($passwordHash, $vendor->refresh()->password);
 
         $this->post(route('admin.vendors.reactivate', $vendor))->assertRedirect();
         $this->assertNull($vendor->refresh()->suspended_at);
-        $this->assertNotNull(DB::table('food_price_authorizations')->whereNull('used_at')->value('revoked_at'));
     }
 }

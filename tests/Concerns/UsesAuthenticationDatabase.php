@@ -62,7 +62,6 @@ trait UsesAuthenticationDatabase
                 created_at TEXT, updated_at TEXT, deleted_at TEXT
             )
             SQL);
-        DB::statement('CREATE TABLE food_price_authorizations (id INTEGER PRIMARY KEY, vendor_user_id INTEGER NOT NULL, food_listing_id INTEGER REFERENCES food_listings(id), administrator_user_id INTEGER REFERENCES users(id), expected_price NUMERIC, authorized_price NUMERIC, expires_at TEXT NOT NULL, used_at TEXT, revoked_at TEXT, created_at TEXT, updated_at TEXT)');
         DB::statement(<<<'SQL'
             CREATE TABLE stall_operating_hours (
                 id INTEGER PRIMARY KEY, stall_id INTEGER NOT NULL REFERENCES stalls(id),

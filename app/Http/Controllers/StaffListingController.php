@@ -4,15 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Models\FoodCategory;
 use App\Models\FoodListing;
-use App\Models\FoodPriceAuthorization;
 use App\Models\Stall;
 use App\Models\User;
 use App\Services\FoodImages;
 use App\Services\StaffStall;
-use App\Services\StallAudit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -23,8 +22,6 @@ class StaffListingController extends Controller
 
     public function store(Request $request, Stall $stall): RedirectResponse
     {
-        abort_unless($request->user()->role === 'vendor', 403);
-
         return $this->save($request, $stall);
     }
 
@@ -35,8 +32,7 @@ class StaffListingController extends Controller
 
     private function save(Request $request, Stall $stall, ?int $listingId = null): RedirectResponse
     {
-        abort_unless($request->user()->can('update', $stall), 403);
-        abort_if($request->user()->role === 'vendor' && ! $stall->is_active, 403);
+        Gate::authorize('manageListings', $stall);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string', 'max:4000'],
@@ -55,8 +51,6 @@ class StaffListingController extends Controller
         try {
             $oldKey = $this->staff->write($request->user(), $stall, function (User $actor, Stall $stall) use ($data, $listingId, $imageKey) {
                 $listing = $listingId ? $this->editable($stall, $listingId) : $stall->foodListings()->make();
-                $audit = StallAudit::enabledFor($actor);
-                $before = $audit ? StallAudit::listing($listing) : null;
                 $category = FoodCategory::query()->where('is_active', true)->whereIn('slug', ['meals', 'snacks', 'drinks'])
                     ->find($data['food_category_id']);
                 if (! $category) {
@@ -65,19 +59,6 @@ class StaffListingController extends Controller
 
                 $now = now();
                 $price = $this->decimal($data['price']);
-                $grant = null;
-                if ($listing->exists && $listing->price !== $price && $actor->isEligibleAdministrator()) {
-                    $vendor = $stall->currentVendorAssignment()->first()?->vendor()->lockForUpdate()->first();
-                    $now = now();
-                    $grant = $listing->priceAuthorizations()
-                        ->where('administrator_user_id', $actor->id)->where('vendor_user_id', $vendor?->id)
-                        ->where('expected_price', $listing->price)->where('authorized_price', $price)
-                        ->whereNull('used_at')->whereNull('revoked_at')->where('expires_at', '>', $now)
-                        ->orderByDesc('id')->lockForUpdate()->first();
-                    if (! $stall->is_active || ! $vendor?->canAuthenticate() || $vendor->role !== 'vendor' || ! $grant) {
-                        throw ValidationException::withMessages(['price' => 'Ask the assigned vendor to authorize this exact price first.']);
-                    }
-                }
 
                 if (! $listing->exists) {
                     $listing->creator()->associate($actor);
@@ -119,8 +100,8 @@ class StaffListingController extends Controller
                         ->where(fn ($query) => $query->where('listing_type', 'permanent')->orWhere(fn ($query) => $query
                             ->where('starts_at', '<', $listing->ends_at)->where('ends_at', '>', $listing->starts_at)))
                         ->exists();
-                    if ($overlaps && (empty($data['confirm_duplicate']) || $actor->role !== 'vendor')) {
-                        throw ValidationException::withMessages(['confirm_duplicate' => 'Another listing with this name overlaps this publication. Ask the vendor to confirm the duplicate.']);
+                    if ($overlaps && empty($data['confirm_duplicate'])) {
+                        throw ValidationException::withMessages(['confirm_duplicate' => 'Another listing with this name overlaps this publication. Confirm that you want to publish both listings.']);
                     }
                     $listing->duplicate_confirmed_at = $overlaps ? $now : null;
                 }
@@ -137,26 +118,10 @@ class StaffListingController extends Controller
                 if ($listing->isDirty('availability_status')) {
                     $listing->availability_verified_at = $now;
                 }
-                $priceChanged = $listing->exists && $listing->isDirty('price');
                 $listing->save();
-                if ($grant) {
-                    $grant->used_at = $now;
-                    $grant->save();
-                }
-                if ($priceChanged) {
-                    $this->revokeGrants($listing, $now);
-                }
-
-                if ($audit) {
-                    $after = StallAudit::listing($listing);
-                    if ($grant) {
-                        $after['price_authorization_id'] = $grant->id;
-                    }
-                    StallAudit::record($actor, $stall, 'food_listing', $listing->id, 'Listing edited', $before, $after);
-                }
 
                 return $oldKey !== $listing->image_object_key ? $oldKey : null;
-            });
+            }, 'manageListings');
         } catch (Throwable $error) {
             $this->images->removeUnused($imageKey, $stall->id);
             throw $error;
@@ -168,16 +133,14 @@ class StaffListingController extends Controller
 
     public function availability(Request $request, Stall $stall, int $listing): RedirectResponse
     {
+        Gate::authorize('manageListings', $stall);
         $data = $request->validate(['availability_status' => ['required', Rule::in(['available', 'out_of_stock'])]]);
         $this->staff->write($request->user(), $stall, function (User $actor, Stall $stall) use ($data, $listing) {
             $record = $this->editable($stall, $listing);
-            $fields = ['availability_status', 'availability_verified_at'];
-            $before = $record->only($fields);
             $record->availability_status = $data['availability_status'];
             $record->availability_verified_at = now();
             $record->save();
-            StallAudit::record($actor, $stall, 'food_listing', $record->id, 'Availability updated', $before, $record->only($fields));
-        });
+        }, 'manageListings');
 
         return back()->with('staff_feedback', 'Availability confirmed.');
     }
@@ -186,60 +149,15 @@ class StaffListingController extends Controller
     {
         $this->staff->write($request->user(), $stall, function (User $actor, Stall $stall) use ($listing) {
             $record = $this->editable($stall, $listing);
-            $before = StallAudit::listing($record);
-            $this->revokeGrants($record, now());
             if ($record->listing_type === 'temporary') {
                 $record->is_active = false;
                 $record->save();
             } else {
                 $record->delete();
             }
-            StallAudit::record($actor, $stall, 'food_listing', $record->id, 'Listing archived', $before, StallAudit::listing($record));
-        });
+        }, 'manageListings');
 
         return back()->with('staff_feedback', 'Listing archived.');
-    }
-
-    public function authorizePrice(Request $request, Stall $stall, int $listing): RedirectResponse
-    {
-        abort_unless($request->user()->role === 'vendor', 403);
-        $data = $request->validate([
-            'administrator_id' => ['required', 'integer'],
-            'price' => ['required', 'regex:/^\d{1,8}(?:\.\d{1,2})?$/D', 'numeric', 'gt:0'],
-        ]);
-        $this->staff->write($request->user(), $stall, function (User $vendor, Stall $stall) use ($data, $listing) {
-            abort_unless($vendor->role === 'vendor', 403);
-            $record = $this->editable($stall, $listing);
-            $admin = User::query()->find($data['administrator_id']);
-            $price = $this->decimal($data['price']);
-            if (! $admin?->isEligibleAdministrator() || $price === $record->price) {
-                throw ValidationException::withMessages(['price' => 'Choose an active administrator and a different price.']);
-            }
-            $now = now();
-            $this->revokeGrants($record, $now);
-            $grant = new FoodPriceAuthorization;
-            $grant->vendor()->associate($vendor);
-            $grant->administrator()->associate($admin);
-            $grant->expected_price = $record->price;
-            $grant->authorized_price = $price;
-            $grant->expires_at = $now->copy()->addHour();
-            $record->priceAuthorizations()->save($grant);
-        });
-
-        return back()->with('staff_feedback', 'Price change authorized for one hour.');
-    }
-
-    public function revokePrice(Request $request, Stall $stall, int $listing): RedirectResponse
-    {
-        abort_unless($request->user()->role === 'vendor', 403);
-        $this->staff->write($request->user(), $stall, function (User $vendor, Stall $stall) use ($listing) {
-            abort_unless($vendor->role === 'vendor', 403);
-            $this->editable($stall, $listing)->priceAuthorizations()->where('vendor_user_id', $vendor->id)
-                ->whereNull('used_at')->whereNull('revoked_at')->where('expires_at', '>', now())
-                ->update(['revoked_at' => now()]);
-        });
-
-        return back()->with('staff_feedback', 'Outstanding price authorization revoked.');
     }
 
     private function editable(Stall $stall, int $listing): FoodListing
@@ -253,11 +171,5 @@ class StaffListingController extends Controller
     private function decimal(string|int|float $price): string
     {
         return number_format((float) $price, 2, '.', '');
-    }
-
-    private function revokeGrants(FoodListing $record, $now): void
-    {
-        $record->priceAuthorizations()->whereNull('used_at')->whereNull('revoked_at')
-            ->where('expires_at', '>', $now)->update(['revoked_at' => $now]);
     }
 }

@@ -33,4 +33,9 @@ class StallPolicy
     {
         return $user->isEligibleAdministrator() && ! $stall->trashed();
     }
+
+    public function manageListings(User $user, Stall $stall): bool
+    {
+        return $this->view($user, $stall);
+    }
 }

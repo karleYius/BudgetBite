@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\FoodListing;
 use App\Models\Stall;
 use App\Models\User;
 
@@ -11,14 +10,6 @@ class StallAudit
     public static function enabledFor(User $actor): bool
     {
         return config('audit.enabled') && $actor->isEligibleAdministrator();
-    }
-
-    public static function listing(FoodListing $listing): array
-    {
-        return array_intersect_key($listing->attributesToArray(), array_flip([
-            'name', 'description', 'food_category_id', 'price', 'availability_status',
-            'availability_verified_at', 'image_object_key', 'is_active', 'deleted_at',
-        ]));
     }
 
     public static function hours(Stall $stall): array

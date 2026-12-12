@@ -45,10 +45,10 @@ Leave `DB_URL`, `VITE_DEV_SERVER_URL`, and `SESSION_DOMAIN` unset. Laravel reads
 1. Open `/up` over HTTPS, then verify the homepage, static assets, a page refresh, and a mobile viewport. Check the HTTP origin redirects to HTTPS.
 2. Confirm that the public catalog shows database listings, categories and eligible food within the entered budget. Check stock, remaining budget, closing boundaries and temporary closures.
 3. Verify Laravel login for approved operator accounts and securely save any credentials in your password manager. Check that a vendor can access only the assigned stall and cannot open administrator pages.
-4. Verify persistent vendor, administrator and image writes only after separate approval for production test records. Test closure and reopening, listing stock and price approvals, assistance, and image upload, replacement and removal. Verify that a public image can be read by URL.
+4. Verify persistent vendor, administrator and image writes only after separate approval for production test records. Test closure and reopening, vendor listing stock and price updates, assistance, and image upload, replacement and removal. Verify that a public image can be read by URL.
 5. In the Railway service shell, `php artisan migrate:status` is a read-only check. Review and approve pending migrations separately before using `php artisan migrate --force` in that environment.
 
 ### Stall change history
 
-Stall change history defaults to disabled. After separately approving and applying the migration that creates `stall_audit_entries`, set `STALL_AUDIT_ENABLED=true` on the web service and deploy the variable change. Administrators can then review newly recorded events from **Cafeteria operations → Review stall change history**. Earlier edits are outside the history.
+Stall change history defaults to disabled. After separately approving and applying the migration that creates `stall_audit_entries`, set `STALL_AUDIT_ENABLED=true` on the web service and deploy the variable change. Administrators can then review newly recorded schedule changes and temporary closures from **Cafeteria operations → Review stall change history**. Earlier edits are outside the history.
 6. Check Railway logs for exceptions and verify no credentials or internal error details appear. Keep public access closed until the approved smoke checks pass.

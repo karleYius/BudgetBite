@@ -22,7 +22,7 @@ If a pre-Phase 3A database has users, review their identities and assign valid r
 
 ## Suspend and reactivate vendors
 
-Administrators can suspend and reactivate vendors from **Vendor accounts**. The page uses the CSRF-protected POST endpoints `/admin/vendors/{vendor}/suspend` and `/admin/vendors/{vendor}/reactivate`. Each action can be repeated safely. Suspension records `suspended_at`, revokes the vendor's current sessions, remember-me cookies and password setup tokens, and revokes outstanding unexpired price authorizations granted by that vendor. Reactivation clears the suspension and requires a fresh login. Existing vendor accounts, applications and assignments are preserved.
+Administrators can suspend and reactivate vendors from **Vendor accounts**. The page uses the CSRF-protected POST endpoints `/admin/vendors/{vendor}/suspend` and `/admin/vendors/{vendor}/reactivate`. Each action can be repeated safely. Suspension records `suspended_at`, revokes the vendor's current sessions, remember-me cookies and password setup tokens. Reactivation clears the suspension and requires a fresh login. Existing vendor accounts, applications and assignments are preserved.
 
 Server-side account checks apply to password login and authenticated web requests. Sessions created before this release require a fresh sign-in. Logout invalidates the current session, rotates the CSRF token and rotates the remember token, which also revokes older staff sessions for that account.
 

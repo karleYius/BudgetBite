@@ -61,7 +61,7 @@ erDiagram
     }
 ```
 
-## Operating hours, listings and price authorization
+## Operating hours, listings and historical price authorizations
 
 ```mermaid
 erDiagram

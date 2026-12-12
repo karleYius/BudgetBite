@@ -102,11 +102,6 @@ class VendorAccountController extends Controller
             if ($suspend) {
                 $vendor->setRememberToken(Str::random(60));
                 Password::broker()->deleteToken($vendor);
-                $vendor->grantedFoodPriceAuthorizations()
-                    ->whereNull('used_at')
-                    ->whereNull('revoked_at')
-                    ->where('expires_at', '>', now())
-                    ->update(['revoked_at' => now()]);
             }
 
             $vendor->save();

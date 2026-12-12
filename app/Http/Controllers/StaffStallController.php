@@ -83,34 +83,30 @@ class StaffStallController extends Controller
     {
         $now = now();
         $admin = $request->user()->isEligibleAdministrator();
-        $listings = fn () => $stall->foodListings()->withTrashed()->orderBy('name')->orderBy('id')->paginate(20)
-            ->through(function (FoodListing $listing) use ($now, $request, $admin) {
+        $listings = fn () => $stall->foodListings()->withTrashed()->with('category:id,name')->orderBy('name')->orderBy('id')->paginate(20)
+            ->through(function (FoodListing $listing) use ($now) {
                 $data = $listing->only(['id', 'name', 'description', 'price', 'food_category_id', 'availability_status']);
                 $data['image_url'] = $this->images->url($listing->image_object_key);
                 $data['archived'] = $listing->trashed() || ! $listing->is_active || ($listing->ends_at !== null && $listing->ends_at <= $now);
                 $data['publication'] = $listing->starts_at?->setTimezone('Asia/Manila')->toDateString();
                 $data['can_copy'] = $listing->listing_type === 'permanent' || $listing->ends_at <= $now;
-                $data['authorized_price'] = $admin && ! $data['archived']
-                    ? $listing->priceAuthorizations()->where('administrator_user_id', $request->user()->id)
-                        ->where('expected_price', $listing->price)->whereNull('used_at')->whereNull('revoked_at')
-                        ->where('expires_at', '>', $now)->latest('id')->value('authorized_price')
-                    : null;
+                $data['category_name'] = $listing->category?->name;
 
                 return $data;
             });
 
         $closing = $this->activeClosures($stall, $now)->latest('id')->first();
+        $assignment = $admin ? $stall->currentVendorAssignment()->with('vendor:id,name')->first() : null;
 
         return Inertia::render('Vendor/Stalls', [
             'stall' => $stall->only(['id', 'name', 'location', 'is_active']),
-            'canDeleteStall' => $admin && ! $stall->currentVendorAssignment()->exists(),
+            'canDeleteStall' => $admin && $assignment === null,
+            'assignedVendorName' => $assignment?->vendor?->name,
             'closures' => $closing?->only(['id', 'reason']),
             'hours' => $stall->operatingHours()->orderBy('iso_day_of_week')->orderBy('opens_at')
                 ->get(['iso_day_of_week', 'opens_at', 'closes_at']),
             'categories' => FoodCategory::where('is_active', true)->whereIn('slug', ['meals', 'snacks', 'drinks'])
                 ->orderBy('name')->get(['id', 'name']),
-            'administrators' => $admin ? [] : User::query()->where('role', 'administrator')
-                ->whereNull('suspended_at')->orderBy('name')->get(['id', 'name']),
             'listings' => $listings,
             'feedback' => $request->session()->get('staff_feedback'),
         ]);

@@ -6,7 +6,7 @@ Students are anonymous. Laravel Breeze continues to handle login and password re
 
 Each stall may have one current vendor account, and each vendor account may be assigned to one stall at a time. Workers at a stall use the same account, so activity is attributed to that account. Suspension removes access while leaving the assignment in place. An administrator can end that assignment and assign a replacement.
 
-Menu assistance is a lightweight request with a handler and resolution. For price edits by an administrator, record an explicit, expiring, single-use vendor authorization that names the administrator, listing, old price and proposed price. This adds one table and preserves evidence of consent. The application must enforce grant consumption, account eligibility and concurrent price-edit behavior. Initial publication of a priced listing remains a vendor action.
+Menu assistance is a lightweight request with a handler and resolution. Vendors manage their own products and prices. Administrators can monitor listings, and the former price authorization table is retained for history.
 
 ## Publication and history
 
@@ -28,7 +28,7 @@ Rank combinations containing only recently verified listings first. The proposed
 
 ## Approval before Phase 3
 
-1. Confirm the one-time authorization workflow for administrator price edits and vendor publication of newly priced offerings.
+1. Verify vendor-only product and price management and read-only administrator access.
 2. Confirm the overlap edge cases. The proposal uses the latest start, then greatest listing ID, when multiple active copies share a permanent ancestor. It selects the replacement before applying stock and student filters. If that replacement is out of stock or filtered out, the original stays suppressed for the replacement period.
 3. The proposal uses two freshness groups and one campus. Confirm whether stale and unverified combinations need separate groups or whether multiple campuses are in scope.
 
