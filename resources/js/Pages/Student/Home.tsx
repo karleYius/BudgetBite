@@ -2,7 +2,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowRight, Cookie, CupSoda, Search, Store, Utensils } from 'lucide-react';
 import { createElement, FormEvent, useEffect, useState } from 'react';
 import heroImage from './budgetbite-hero.jpg';
-import { compareMenu, filterMenu, menuPage, type MenuSort } from './catalog';
+import { compareMenu, filterMenu, menuPage, stallMenuKey, type MenuSort } from './catalog';
 import { categories, Category, fittingDrinks, Item, recommendationEmptyReason, Stall, Suggestion, suggestions } from './recommendations';
 
 const peso = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -62,6 +62,36 @@ function StallHours({ stall }: { stall: Stall }) {
 type Props = { demo: boolean; demoAvailable: boolean; stalls?: Stall[] };
 type Selection = { stallId: number; itemIds: number[]; drinkId?: number };
 
+function StallMenu({ stall, items, visible }: { stall: Stall; items: Item[]; visible: boolean }) {
+    const [requestedPage, setRequestedPage] = useState(1);
+    if (!visible) return null;
+
+    const { page, totalPages, hasPrevious, hasNext, items: pageItems } = menuPage(items, requestedPage);
+
+    return <section className={panel}>
+        <h2 className="mb-4 flex flex-wrap items-center gap-2 font-serif text-2xl text-[#722F37]">
+            <Store size={19} aria-hidden="true" />{stall.name}<StallStatus stall={stall} />
+        </h2>
+        <StallHours stall={stall} />
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {pageItems.map(item => <li key={item.id} className="rounded-2xl border border-[#722F37]/15 bg-white p-4 shadow-sm">
+                {item.image_url ? <img className="mb-4 h-24 w-full rounded-lg object-cover" src={item.image_url} alt="" loading="lazy" />
+                    : <div aria-hidden="true" className="mb-4 flex h-24 items-center justify-center rounded-lg bg-[#EFDFBB]/60 text-[#722F37]">
+                        {item.category === 'drinks' ? <CupSoda /> : <Utensils />}
+                    </div>}
+                <div className="flex justify-between gap-2"><span className="min-w-0 break-words font-semibold">{item.name}</span><span className="shrink-0 font-bold tabular-nums text-[#722F37]">{money(item.price)}</span></div>
+                {item.description && <p className="mt-1 text-sm">{item.description}</p>}
+                <p className={`mt-3 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${item.available ? 'bg-emerald-50 text-emerald-800' : 'bg-[#EFDFBB] text-[#722F37]'}`}>{item.available ? 'Available' : 'Out of Stock'}</p>
+            </li>)}
+        </ul>
+        {totalPages > 1 && <nav aria-label={`${stall.name} menu pages`} className="mt-4 flex flex-wrap items-center justify-center gap-3">
+            <button type="button" className={secondary} disabled={!hasPrevious} onClick={() => setRequestedPage(page - 1)}>Previous</button>
+            <span aria-live="polite">Page {page} of {totalPages}</span>
+            <button type="button" className={secondary} disabled={!hasNext} onClick={() => setRequestedPage(page + 1)}>Next</button>
+        </nav>}
+    </section>;
+}
+
 export default function Home({ demo, demoAvailable, stalls }: Props) {
     const { auth } = usePage().props;
     const [category, setCategory] = useState<Category | null>(null);
@@ -73,7 +103,6 @@ export default function Home({ demo, demoAvailable, stalls }: Props) {
     const [stallFilter, setStallFilter] = useState('');
     const [available, setAvailable] = useState(true);
     const [sort, setSort] = useState<MenuSort>('price');
-    const [requestedPage, setRequestedPage] = useState(1);
     const [offsets, setOffsets] = useState<Record<number, number>>({});
     const [selection, setSelection] = useState<Selection | null>(null);
     const [menuLoadFailed, setMenuLoadFailed] = useState(false);
@@ -121,17 +150,13 @@ export default function Home({ demo, demoAvailable, stalls }: Props) {
 
     const chooseCategory = (value: Category | null) => {
         setCategory(value);
-        setRequestedPage(1);
         setOffsets({});
         setSelection(null);
     };
 
-    const groups = filterMenu(stalls ?? [], { search, stallId: stallFilter, category, availableOnly: available, sort });
-    const { page, totalPages, hasPrevious, hasNext, groups: pageGroups } = menuPage(groups, requestedPage);
+    const stallMenus = filterMenu(stalls ?? [], { search, stallId: '', category, availableOnly: available, sort });
+    const groups = stallMenus.filter(({ stall }) => !stallFilter || String(stall.id) === stallFilter);
     const comparing = tab === 'Compare Prices' ? compareMenu(groups, sort) : [];
-    useEffect(() => {
-        if (stalls && requestedPage !== page) setRequestedPage(page);
-    }, [stalls, requestedPage, page]);
     const emptyReason = stalls && budget !== null ? recommendationEmptyReason(stalls, category, budget) : null;
 
     const pick = (stall: Stall, result: Suggestion) => {
@@ -192,43 +217,20 @@ export default function Home({ demo, demoAvailable, stalls }: Props) {
             {tab !== 'Meal Suggestions' && <>
                 <section aria-label="Menu filters" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <label className="font-semibold"><span className="flex items-center gap-1"><Search size={15} aria-hidden="true" /> Search food</span>
-                        <input className={field} type="search" value={search} onChange={event => { setSearch(event.target.value); setRequestedPage(1); }} /></label>
+                        <input className={field} type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>
                     <label className="font-semibold">Stall
-                        <select className={field} value={stallFilter} onChange={event => { setStallFilter(event.target.value); setRequestedPage(1); }}>
+                        <select className={field} value={stallFilter} onChange={event => setStallFilter(event.target.value)}>
                             <option value="">All stalls</option>{stalls?.map(stall => <option key={stall.id} value={stall.id}>{stall.name}</option>)}
                         </select></label>
                     <label className="font-semibold">Sort
-                        <select className={field} value={sort} onChange={event => { setSort(event.target.value as MenuSort); setRequestedPage(1); }}>
+                        <select className={field} value={sort} onChange={event => setSort(event.target.value as MenuSort)}>
                             <option value="price">Lowest price</option><option value="high">Highest price</option><option value="name">Name</option>
                         </select></label>
                     <label className="flex items-center gap-2 self-end pb-2 font-semibold">
-                        <input type="checkbox" checked={available} className="rounded text-[#722F37]" onChange={event => { setAvailable(event.target.checked); setRequestedPage(1); }} /> Available only
+                        <input type="checkbox" checked={available} className="rounded text-[#722F37]" onChange={event => setAvailable(event.target.checked)} /> Available only
                     </label>
                 </section>
                 {stalls && groups.length === 0 && <p className={panel}>No matching {category ? labels[category].toLowerCase() : 'food'} found.</p>}
-                {tab === 'Browse Menu' && pageGroups.length > 0 && <section className={panel} aria-label="Menu products">
-                    {pageGroups.map(({ stall }) => <div key={stall.id} className="mb-4">
-                        <h2 className="flex flex-wrap items-center gap-2 font-serif text-2xl text-[#722F37]"><Store size={19} aria-hidden="true" />{stall.name}<StallStatus stall={stall} /></h2>
-                        <StallHours stall={stall} />
-                    </div>)}
-                    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        {pageGroups.flatMap(({ stall, items }) => items.map(item => <li key={`${stall.id}-${item.id}`} className="rounded-2xl border border-[#722F37]/15 bg-white p-4 shadow-sm">
-                            {item.image_url ? <img className="mb-4 h-24 w-full rounded-lg object-cover" src={item.image_url} alt="" loading="lazy" />
-                                : <div aria-hidden="true" className="mb-4 flex h-24 items-center justify-center rounded-lg bg-[#EFDFBB]/60 text-[#722F37]">
-                                    {item.category === 'drinks' ? <CupSoda /> : <Utensils />}
-                                </div>}
-                            <div className="flex justify-between gap-2"><span className="min-w-0 break-words font-semibold">{item.name}</span><span className="shrink-0 font-bold tabular-nums text-[#722F37]">{money(item.price)}</span></div>
-                            {pageGroups.length > 1 && <p className="mt-1 text-sm text-[#722F37]">{stall.name}</p>}
-                            {item.description && <p className="mt-1 text-sm">{item.description}</p>}
-                            <p className={`mt-3 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${item.available ? 'bg-emerald-50 text-emerald-800' : 'bg-[#EFDFBB] text-[#722F37]'}`}>{item.available ? 'Available' : 'Out of Stock'}</p>
-                        </li>))}
-                    </ul>
-                </section>}
-                {tab === 'Browse Menu' && totalPages > 1 && <nav aria-label="Menu pages" className="flex flex-wrap items-center justify-center gap-3">
-                    <button type="button" className={secondary} disabled={!hasPrevious} onClick={() => setRequestedPage(page - 1)}>Previous</button>
-                    <span aria-live="polite">Page {page} of {totalPages}</span>
-                    <button type="button" className={secondary} disabled={!hasNext} onClick={() => setRequestedPage(page + 1)}>Next</button>
-                </nav>}
                 {tab === 'Compare Prices' && groups.length > 0 && (comparing.length === 0
                     ? <p className={panel}>No matching products from multiple stalls. Try searching all stalls or changing your filters.</p>
                     : <section className={panel} aria-label="Price comparison">
@@ -244,6 +246,12 @@ export default function Home({ demo, demoAvailable, stalls }: Props) {
                         </section>)}
                     </section>)}
             </>}
+
+            {stallMenus.map(group => <StallMenu
+                key={stallMenuKey(group)}
+                {...group}
+                visible={tab === 'Browse Menu' && (!stallFilter || String(group.stall.id) === stallFilter)}
+            />)}
 
             {tab === 'Meal Suggestions' && (budget === null ? <p className={panel}>Enter a budget and select Find recommendations to see suggestions.</p> : <>
                 <h2 className="font-serif text-3xl text-[#722F37]">{category ? labels[category] : 'Food'} within {money(budget)}</h2>

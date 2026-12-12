@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { compareMenu, filterMenu, menuPage } from '../../resources/js/Pages/Student/catalog.ts';
+import { compareMenu, filterMenu, menuPage, stallMenuKey } from '../../resources/js/Pages/Student/catalog.ts';
 
 const catalog = JSON.parse(readFileSync(new URL('../../database/data/student-demo.json', import.meta.url), 'utf8'));
 const filters = { search: '', stallId: '', category: null, availableOnly: false, sort: 'price' };
@@ -23,26 +23,48 @@ test('the five demo menus contain distinct products and eight new comparable gro
     }
 });
 
-test('menu pagination spans stall sections and handles filter and availability changes', () => {
+test('every stall has separate pages with up to nine products and no repeats', () => {
     const groups = filterMenu(catalog, filters);
-    const first = menuPage(groups, 1);
-    const second = menuPage(groups, first.page + 1);
-    const last = menuPage(groups, 99);
-    assert.equal(first.totalPages, 8);
-    assert.equal(first.hasPrevious, false);
-    assert.equal(last.hasNext, false);
-    assert.equal(last.page, 8);
-    assert.equal(items(first.groups).length, 9);
-    assert.equal(items(second.groups).length, 9);
-    assert.equal(second.groups.length, 2);
-    assert.deepEqual(items(second.groups), items(groups).slice(9, 18));
-    assert.deepEqual(menuPage(groups, second.page - 1), first);
+    const [rice, silog] = groups;
+    assert.notEqual(stallMenuKey(rice), stallMenuKey(silog));
+
+    for (const group of groups) {
+        const first = menuPage(group.items, 1);
+        const last = menuPage(group.items, first.page + 1);
+        assert.equal(first.totalPages, 2);
+        assert.equal(first.hasPrevious, false);
+        assert.equal(first.hasNext, true);
+        assert.equal(last.hasPrevious, true);
+        assert.equal(last.hasNext, false);
+        assert.equal(first.items.length, 9);
+        assert.equal(last.items.length, 4);
+        assert.deepEqual([...first.items, ...last.items], group.items);
+        assert.deepEqual(menuPage(group.items, last.page - 1), first);
+        assert.equal(menuPage(group.items, 99).page, last.page);
+    }
+
+    const silogPage = menuPage(silog.items, 2);
+    const riceNext = menuPage(rice.items, 2);
+    assert.equal(menuPage(rice.items, riceNext.page - 1).page, 1);
+    assert.deepEqual(menuPage(silog.items, silogPage.page), silogPage);
+});
+
+test('filter and stock changes reset only stalls whose product list changes', () => {
+    const all = filterMenu(catalog, filters);
+    const stocked = filterMenu(catalog, { ...filters, availableOnly: true });
+    const affected = all.filter((group, index) => stallMenuKey(group) !== stallMenuKey(stocked[index]));
+    assert.ok(affected.length > 0 && affected.length < all.length);
+    assert.ok(items(stocked).every(item => item.available));
 
     const filtered = filterMenu(catalog, { ...filters, search: ' WATER ', stallId: '1', category: 'drinks', availableOnly: true });
-    assert.deepEqual(items(menuPage(filtered, last.page).groups).map(item => item.name), ['Bottled water (500 mL)']);
-    assert.equal(menuPage(filtered, last.page).page, 1);
-    assert.equal(menuPage(filtered, 1).hasNext, false);
-    assert.ok(items(filterMenu(catalog, { ...filters, availableOnly: true })).every(item => item.available));
+    const singlePage = menuPage(filtered[0].items, 2);
+    assert.notEqual(stallMenuKey(filtered[0]), stallMenuKey(all[0]));
+    assert.deepEqual(singlePage.items.map(item => item.name), ['Bottled water (500 mL)']);
+    assert.equal(singlePage.page, 1);
+    assert.equal(singlePage.totalPages, 1);
+    assert.equal(singlePage.hasPrevious, false);
+    assert.equal(singlePage.hasNext, false);
+    assert.equal(menuPage(all[0].items.slice(0, 9), 1).totalPages, 1);
 });
 
 test('comparisons match equivalent portions and identify the lowest in-stock price', () => {

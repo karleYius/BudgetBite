@@ -19,20 +19,20 @@ export function filterMenu(stalls: Stall[], filters: {
         })).filter(group => group.items.length > 0);
 }
 
-export function menuPage(groups: StallGroup[], requestedPage: number) {
+export function stallMenuKey({ stall, items }: StallGroup) {
+    // Reset this stall's page only when its filtered products or their order change.
+    return `${stall.id}:${items.map(item => item.id).join(',')}`;
+}
+
+export function menuPage(items: Item[], requestedPage: number) {
     const pageSize = 9;
-    const offers = groups.flatMap(({ stall, items }) => items.map(item => ({ stall, item })));
-    const totalPages = Math.max(1, Math.ceil(offers.length / pageSize));
+    const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
     const page = Math.min(Math.max(requestedPage, 1), totalPages);
-    const visible = new Map<number, StallGroup>();
 
-    for (const { stall, item } of offers.slice((page - 1) * pageSize, page * pageSize)) {
-        const group = visible.get(stall.id);
-        if (group) group.items.push(item);
-        else visible.set(stall.id, { stall, items: [item] });
-    }
-
-    return { page, totalPages, hasPrevious: page > 1, hasNext: page < totalPages, groups: Array.from(visible.values()) };
+    return {
+        page, totalPages, hasPrevious: page > 1, hasNext: page < totalPages,
+        items: items.slice((page - 1) * pageSize, page * pageSize),
+    };
 }
 
 const normalize = (text: string) => text.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
