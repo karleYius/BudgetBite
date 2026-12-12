@@ -4,12 +4,14 @@ namespace Tests\Feature;
 
 use App\Models\Stall;
 use App\Models\User;
+use App\Services\FoodImages;
 use App\Services\StudentDemoImport;
 use DomainException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
+use PDOException;
 use Tests\Concerns\UsesAuthenticationDatabase;
 use Tests\TestCase;
 
@@ -121,6 +123,49 @@ class StudentDemoImportTest extends TestCase
         $this->artisan('budgetbite:import-student-demo', ['--preview' => true])
             ->expectsOutput('The configured connection does not match the approved BudgetBite Supabase endpoint and TLS settings.')
             ->assertFailed();
+    }
+
+    public function test_initial_anonymous_page_includes_the_catalog_and_partial_refreshes_return_it(): void
+    {
+        $import = app(StudentDemoImport::class);
+        $import->run(DB::connection(), $import->catalog());
+        $this->travelTo(Carbon::parse('2026-12-14 12:00:00', 'Asia/Manila'));
+
+        $this->get('/')->assertOk()->assertInertia(function (Assert $page): void {
+            $page->component('Student/Home')->where('demo', false)->has('stalls', 5)
+                ->has('stalls.0.hours')->has('stalls.0.status')->has('stalls.0.items', 18)
+                ->has('stalls.0.items.0', fn (Assert $item) => $item
+                    ->hasAll(['id', 'name', 'description', 'category', 'price', 'available', 'image_url']));
+            $stalls = $page->toArray()['props']['stalls'];
+            $this->assertSame(90, array_sum(array_map(fn (array $stall) => count($stall['items']), $stalls)));
+            $page->reloadOnly('stalls', fn (Assert $refresh) => $refresh->where('stalls', $stalls));
+        });
+
+        $this->get('/?demo=1')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('demo', true)->has('stalls', 5)->has('stalls.0.items', 18));
+    }
+
+    public function test_catalog_failure_is_distinct_from_an_empty_catalog_on_initial_and_partial_requests(): void
+    {
+        $import = app(StudentDemoImport::class);
+        $import->run(DB::connection(), $import->catalog());
+        $this->travelTo(Carbon::parse('2026-12-14 12:00:00', 'Asia/Manila'));
+        $fail = false;
+        $this->mock(FoodImages::class)->shouldReceive('url')->andReturnUsing(function () use (&$fail): ?string {
+            if ($fail) {
+                throw new PDOException('fixture connection error');
+            }
+
+            return null;
+        });
+
+        $this->get('/')->assertInertia(function (Assert $page) use (&$fail): void {
+            $page->has('stalls', 5);
+            $fail = true;
+            $page->reloadOnly('stalls', fn (Assert $refresh) => $refresh->where('stalls', null));
+        });
+
+        $this->get('/')->assertOk()->assertInertia(fn (Assert $page) => $page->where('stalls', null));
     }
 
     public function test_the_live_menu_offers_the_same_food_throughout_open_hours_regardless_of_legacy_meal_times(): void

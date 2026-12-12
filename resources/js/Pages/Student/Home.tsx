@@ -59,7 +59,7 @@ function StallHours({ stall }: { stall: Stall }) {
     </div>;
 }
 
-type Props = { demo: boolean; demoAvailable: boolean; stalls?: Stall[] };
+type Props = { demo: boolean; demoAvailable: boolean; stalls: Stall[] | null };
 type Selection = { stallId: number; itemIds: number[]; drinkId?: number };
 
 function StallMenu({ stall, items, visible }: { stall: Stall; items: Item[]; visible: boolean }) {
@@ -92,7 +92,7 @@ function StallMenu({ stall, items, visible }: { stall: Stall; items: Item[]; vis
     </section>;
 }
 
-export default function Home({ demo, demoAvailable, stalls }: Props) {
+export default function Home({ demo, demoAvailable, stalls: catalog }: Props) {
     const { auth } = usePage().props;
     const [category, setCategory] = useState<Category | null>(null);
     const [budgetInput, setBudgetInput] = useState('');
@@ -105,19 +105,14 @@ export default function Home({ demo, demoAvailable, stalls }: Props) {
     const [sort, setSort] = useState<MenuSort>('price');
     const [offsets, setOffsets] = useState<Record<number, number>>({});
     const [selection, setSelection] = useState<Selection | null>(null);
-    const [menuLoadFailed, setMenuLoadFailed] = useState(false);
+    const [lastCatalog, setLastCatalog] = useState(catalog);
+    const stalls = catalog ?? lastCatalog;
 
-    const loadMenu = () => {
-        setMenuLoadFailed(false);
-        let loaded = false;
-        router.reload({
-            only: ['stalls'],
-            onSuccess: () => { loaded = true; },
-            onFinish: visit => { if (!visit.cancelled && !loaded) setMenuLoadFailed(true); },
-        });
-    };
     useEffect(() => {
-        loadMenu();
+        if (catalog !== null) setLastCatalog(catalog);
+    }, [catalog]);
+
+    useEffect(() => {
         if (demo) return;
         const timer = window.setInterval(() => router.reload({ only: ['stalls'] }), 30000);
         return () => window.clearInterval(timer);
@@ -210,9 +205,10 @@ export default function Home({ demo, demoAvailable, stalls }: Props) {
                 {tabs.map(value => <button key={value} type="button" aria-pressed={tab === value} onClick={() => setTab(value)}
                     className={tab === value ? primary : secondary}>{value}</button>)}
             </nav>
-            {stalls === undefined && (menuLoadFailed
-                ? <div className={panel} role="status">The menu couldn’t load. <button className={secondary} type="button" onClick={loadMenu}>Try again</button></div>
-                : <p role="status">Loading the menu…</p>)}
+            {catalog === null && <div className={panel} role="status">
+                {stalls === null ? 'The menu couldn’t load.' : 'The menu couldn’t refresh. Showing the last loaded menu.'}{' '}
+                <button className={secondary} type="button" onClick={() => router.reload({ only: ['stalls'] })}>Try again</button>
+            </div>}
 
             {tab !== 'Meal Suggestions' && <>
                 <section aria-label="Menu filters" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

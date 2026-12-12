@@ -13,7 +13,7 @@ class StudentMenuTest extends TestCase
         $this->withoutVite();
 
         $this->get('/?demo=1')->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->component('Student/Home')->where('demo', true)->missing('stalls')
+            ->component('Student/Home')->where('demo', true)->has('stalls', 5)
             ->reloadOnly('stalls', function (Assert $page): void {
                 $page->has('stalls', 5);
                 $categories = [];

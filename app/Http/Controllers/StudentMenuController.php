@@ -4,10 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Models\Stall;
 use App\Services\FoodImages;
+use Illuminate\Contracts\Filesystem\FileNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\File;
 use Inertia\Inertia;
 use Inertia\Response;
+use JsonException;
+use PDOException;
 
 class StudentMenuController extends Controller
 {
@@ -20,10 +24,24 @@ class StudentMenuController extends Controller
         return Inertia::render('Student/Home', [
             'demo' => $demo,
             'demoAvailable' => app()->environment('local', 'testing'),
-            'stalls' => Inertia::optional(fn () => $demo
-                ? json_decode(file_get_contents(database_path('data/student-demo.json')), true, flags: JSON_THROW_ON_ERROR)
-                : $this->catalog()),
+            'stalls' => fn () => $this->loadCatalog($demo),
         ]);
+    }
+
+    private function loadCatalog(bool $demo): ?array
+    {
+        try {
+            if ($demo) {
+                return json_decode(File::get(database_path('data/student-demo.json')), true, flags: JSON_THROW_ON_ERROR);
+            }
+
+            return $this->catalog();
+        } catch (PDOException|FileNotFoundException|JsonException) {
+            // Connection errors can contain connection details.
+            logger()->warning('Student catalog could not be loaded.');
+
+            return null;
+        }
     }
 
     private function catalog(): array
