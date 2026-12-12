@@ -61,6 +61,7 @@ class StudentDemoSeeder extends Seeder
                             'created_by_user_id' => $creator->id,
                             'price' => number_format($item['price'] / 100, 2, '.', ''),
                             'availability_status' => $item['available'] ? 'available' : 'out_of_stock',
+                            'description' => $item['description'],
                         ],
                     );
                 }
